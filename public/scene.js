@@ -646,6 +646,11 @@ export function createMarket(container,onPick) {
       });
     }
     buttons.forEach((b,i)=>b.classList.toggle('busy',!!next.worker && next.workRoom===rooms[i][0]));
+    // Replace the active person's greeting immediately, even when the next 3D frame is slow.
+    if(next.worker && (hover?.a.id??tracking?.id??hoveredAgent)===next.worker){
+      hover=null;
+      tip.hidden=true;
+    }
     bubble.hidden=!next.worker;
     bubble.textContent=next.worker?next.agentName+' · '+next.phase:'';
     if(follow && next.worker && before.worker!==next.worker)track(next.worker);
@@ -740,7 +745,7 @@ export function createMarket(container,onPick) {
   canvas.addEventListener('pointermove',e=>{
     if(!drag){
       const obj=hit(e);
-      hover=obj?.a?obj:null;
+      hover=obj?.a&&obj.a.id!==live.worker?obj:null;
       canvas.style.cursor=obj?'pointer':'grab';tip.hidden=!hover;
       if(hover)tip.textContent=hover.a.name+' · '+(hover.a.provider==='codex'?'Codex':'Claude');
       request();return;
