@@ -1,0 +1,216 @@
+[
+ [
+  "Build a responsive checkout page",
+  "Frontend"
+ ],
+ [
+  "Add keyboard shortcuts to the settings panel",
+  "Frontend"
+ ],
+ [
+  "Make the sidebar collapse on tablets",
+  "Frontend"
+ ],
+ [
+  "Create a Three.js product viewer",
+  "Frontend"
+ ],
+ [
+  "Fix sticky navigation on iOS",
+  "Frontend"
+ ],
+ [
+  "Implement the Figma wireframe",
+  "Frontend"
+ ],
+ [
+  "Improve color contrast and focus states",
+  "Frontend"
+ ],
+ [
+  "Render a sortable table in React",
+  "Frontend"
+ ],
+ [
+  "Design the profile screen using the existing API",
+  "Frontend"
+ ],
+ [
+  "Create an animation for the onboarding flow",
+  "Frontend"
+ ],
+ [
+  "Fix webhook retries",
+  "Backend"
+ ],
+ [
+  "Store refresh tokens in Redis",
+  "Backend"
+ ],
+ [
+  "Deploy the API for the React client",
+  "Backend"
+ ],
+ [
+  "Migrate a Postgres database",
+  "Backend"
+ ],
+ [
+  "Add authorization checks to the endpoint",
+  "Backend"
+ ],
+ [
+  "Implement job queue deduplication",
+  "Backend"
+ ],
+ [
+  "Repair failing middleware",
+  "Backend"
+ ],
+ [
+  "Cache the product catalog in a worker",
+  "Backend"
+ ],
+ [
+  "Build a REST service for a mobile page",
+  "Backend"
+ ],
+ [
+  "Diagnose the Docker container crash",
+  "Backend"
+ ],
+ [
+  "Compare three SQL storage options",
+  "Research"
+ ],
+ [
+  "Research the checkout habits of book buyers",
+  "Research"
+ ],
+ [
+  "Find primary sources for this paper",
+  "Research"
+ ],
+ [
+  "Summarize interviews into themes",
+  "Research"
+ ],
+ [
+  "Assess the evidence on team performance",
+  "Research"
+ ],
+ [
+  "Investigate the size of the creator market",
+  "Research"
+ ],
+ [
+  "Review published studies on accessible websites",
+  "Research"
+ ],
+ [
+  "Run a literature review of semantic routing",
+  "Research"
+ ],
+ [
+  "Collect competitor pricing",
+  "Research"
+ ],
+ [
+  "Benchmark the search approaches",
+  "Research"
+ ],
+ [
+  "Draft a release announcement",
+  "General"
+ ],
+ [
+  "Write a welcome note to the team",
+  "General"
+ ],
+ [
+  "Summarize our meeting",
+  "General"
+ ],
+ [
+  "Prioritize the launch checklist",
+  "General"
+ ],
+ [
+  "Make a schedule for Monday",
+  "General"
+ ],
+ [
+  "Translate these paragraphs to German",
+  "General"
+ ],
+ [
+  "Name a coffee shop",
+  "General"
+ ],
+ [
+  "Proofread a newsletter",
+  "General"
+ ],
+ [
+  "Outline a team retreat",
+  "General"
+ ],
+ [
+  "Write a poem about winter",
+  "General"
+ ],
+ [
+  "Build a React dashboard and a REST API",
+  "Frontend",
+  "Backend"
+ ],
+ [
+  "Compare payment providers then implement a webhook",
+  "Research",
+  "Backend"
+ ],
+ [
+  "Design a mobile screen and research its audience",
+  "Frontend",
+  "Research"
+ ],
+ [
+  "Create a responsive UI with authentication and competitor research",
+  "Frontend",
+  "Backend",
+  "Research"
+ ],
+ [
+  "Investigate the market, build a landing page, and add database storage",
+  "Research",
+  "Frontend",
+  "Backend"
+ ],
+ [
+  "Build an endpoint and display results in a React table",
+  "Backend",
+  "Frontend"
+ ],
+ [
+  "Design a 3D scene plus a persistence service",
+  "Frontend",
+  "Backend"
+ ],
+ [
+  "Create a server and a mobile dashboard and compare cloud vendors",
+  "Backend",
+  "Frontend",
+  "Research"
+ ],
+ [
+  "Review the literature and build a website",
+  "Research",
+  "Frontend"
+ ],
+ [
+  "Implement OAuth, redesign the navigation, and find sources",
+  "Backend",
+  "Frontend",
+  "Research"
+ ]
+]

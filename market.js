@@ -16,6 +16,11 @@ export class Market extends Workflow {
       if(running.has(task.status)||task.status==='queued') this.fail(task,'Server restarted. Verify the last step before retrying.');
     }
   }
+  async recommend(b,ranker){
+    if(!ranker||!Array.isArray(b.agents)||b.agents.length||typeof b.prompt!=='string'||b.prompt.length>8000)return this.preview(b);
+    const signals=await ranker.prepare(this.eligible(),b.prompt);
+    return this.preview(b,signals);
+  }
   sign(route,nonce){
     return nonce+'.'+createHmac('sha256',this.secret).update(nonce+JSON.stringify(route)).digest('hex');
   }

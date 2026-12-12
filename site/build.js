@@ -7,7 +7,7 @@ const base=fileURLToPath(new URL('..',import.meta.url));
 const dist=join(base,'dist');
 const files=new Map();
 for(const [url,file] of Object.entries(assets))if(url!=='/')files.set(url.slice(1),file);
-for(const file of ['shared.js','sample.js','workflow.js'])files.set(file,file);
+for(const file of ['shared.js','sample.js','workflow.js','planner.js','rank.js'])files.set(file,file);
 files.set('preview.js','preview.js');
 for(const pkg of ['three','@fontsource-variable/inter','@fontsource/ibm-plex-mono']){
   files.set('licenses/'+pkg.split('/').at(-1)+'.txt','node_modules/'+pkg+'/LICENSE');

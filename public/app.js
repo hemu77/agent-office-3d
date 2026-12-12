@@ -354,7 +354,7 @@ function groupBySection(items,row) {
   }).join('');
 }
 function agentRow(a) {
-  const detail=[providers[a.provider],a.imported?'Manual only':'',a.skill?skillName(a.skill):'',a.custom?'Custom':'',state.providers[a.provider]?.ready?'':'Unavailable'].filter(Boolean).join(' · ');
+  const detail=[providers[a.provider],a.imported&&!a.persona?'Manual only':'',a.skill?skillName(a.skill):'',a.custom?'Custom':'',state.providers[a.provider]?.ready?'':'Unavailable'].filter(Boolean).join(' · ');
   return `<div class="list-item">${button('agent',`${avatar(a.provider)}<span class="grow"><strong>${esc(a.name)}</strong><span class="sub">${esc(detail)}</span></span>`,'plain open-agent',a.id)}
     <div class="actions"><button type="button" data-action="assign" data-value="${esc(a.id)}" ${state.providers[a.provider]?.ready?'':'disabled'}>Assign</button>
     ${a.custom?`<button type="button" data-action="remove" data-value="${esc(a.id)}" aria-label="Remove ${esc(a.name)}" title="Remove agent" class="icon danger">${icon('trash')}</button>`:''}</div></div>`;
@@ -396,10 +396,10 @@ function chooseAgents() {
   const choices=groupBySection(state.agents,a=>{
     const ready=state.providers[a.provider]?.ready;
     return `<label class="choice">${avatar(a.provider)}<span class="grow">${esc(a.name)}
-      <span class="meta truncate">${providers[a.provider]}${a.imported?' · Manual only':''}${ready?'':' · Unavailable'}</span></span>
+      <span class="meta truncate">${providers[a.provider]}${a.imported&&!a.persona?' · Manual only':''}${ready?'':' · Unavailable'}</span></span>
       <input type="checkbox" value="${esc(a.id)}" name="team" ${chosen.includes(a.id)&&ready?'checked':''} ${ready?'':'disabled'}></label>`;
   });
-  show('Choose a team',`<p class="sub">Pick up to six agents. Automatic routing uses ready built-in agents, then the newest ready custom agents in the matching section, up to six total. Imported profiles are manual only.</p>
+  show('Choose a team',`<p class="sub">Pick up to six agents or let the router match skills across departments. Imported CLI roles require manual selection. Review the roster and shared skills before starting.</p>
     <form id="team-form" class="stack"><div class="list">${choices}</div>
       <div class="actions">${button('auto','Use automatic')}<button class="primary" type="submit">Apply team</button></div></form>`);
   const holder=document.createElement('div');holder.innerHTML=search('Filter agents or skills');const form=$('#team-form');form.prepend(holder);holder.querySelector('input').oninput=e=>{for(const r of form.querySelectorAll('label.choice')){r.hidden=!matchesPerson(agent(r.querySelector('input').value),e.target.value)}for(const h of form.querySelectorAll('h3'))h.hidden=!!e.target.value};
@@ -438,7 +438,7 @@ function addAgent(provider) {
     $('#first-hint').textContent=(form.elements.section.value==='Auto'?'The assignment, skill and role determine the section. ':'')+
       (first?(ready?'Your agent leads. A ready teammate from the other provider reviews when available. You confirm the team before any calls.':
         providers[p]+' is offline. Sign in before starting this draft.')+($('#prompt').value.trim()?' This replaces your current unsent draft.':''):
-        'Leave the assignment blank to join the next matching team.');
+        'Leave the assignment blank to make this person eligible for relevant tasks.');
   };
   form.oninput=explain;
   explain();
@@ -493,7 +493,7 @@ function agentDetail(a) {
     (children.length?'<section><h3>Specialists <span class="count">'+children.length+'</span></h3><div class="branches">'+children.map(treeRow).join('')+'</div></section>':'')+
     (methods.length?'<section><h3>Installed skills</h3>'+methods.map((id,i)=>'<p class="method">'+esc(skillName(id))+(i===0?' · Assigned':' · Alternate')+'</p>'+(i?button('skill','Use this version','plain',id):'')).join('')+(a.guide?'<p class="method">'+esc(skillName(a.guide))+'</p>':'')+'</section>':'')+
     '<section><h3>Responsibilities</h3><div class="output">'+esc(a.instructions||'Contribute to the brief and pass the result to the next teammate.')+'</div></section>'+
-    '<p class="sub">'+(a.imported?'Manual assignment. Select this person to include them in a task.':'Eligible for automatic routing in '+esc(a.section)+'.')+'</p></div>';
+    '<p class="sub">'+(a.imported&&!a.persona?'Manual assignment. Select this person to include them in a task.':'Eligible for automatic routing in '+esc(a.section)+'.')+'</p></div>';
   profile.hidden=false;
   profile.querySelector('[data-action=profile-close]').setAttribute('aria-label','Close profile');
   $('#market').classList.add('inspecting');
@@ -518,11 +518,13 @@ async function reviewTask(body){
     previewBody={...body,section:preview.section,agents:preview.agents,token:preview.token};
     const evidence=team.map(a=>"<p><strong>"+esc(a.name)+"</strong> · "+esc(a.instructions || "Apply the section workflow.")+"</p>").join("");
     const rows=team.map((a,i)=>`<div class="list-item">${avatar(a.provider)}<div class="grow"><strong>${esc(a.name)}</strong>
-      <p class="meta">${providers[a.provider]} · ${esc(a.model || state.providers[a.provider].model || 'Default model')}</p></div>
+      <p class="meta">${providers[a.provider]} · ${esc(a.model || state.providers[a.provider].model || 'Default model')}</p>
+      <p class="meta">${esc(a.section)}${preview.routing?.reasons[i]?' · '+esc(preview.routing.reasons[i]):''}</p></div>
       <span class="meta">${i===0?'Lead':i===team.length-1?'Review':'Draft'}</span></div>`).join('');
     const demo=state.mode==='demo';
     show('Review task',`<div class="message">${esc(prompt)}</div>
       <div class="row"><h3>${esc(preview.section)} team</h3> <span class="meta">${preview.calls} planned calls</span></div>
+      ${preview.routing?`<p class="sub">${esc(preview.routing.method)} · ${esc(preview.routing.rooms.join(' + '))}</p>`:''}
       <div class="list">${rows}</div><details class="preview"><summary>Team instructions</summary>${evidence}</details>
       ${preview.skills.length?`<p class="sub"><strong>Shared skills</strong> · ${esc(preview.skills.map(skillName).join(', '))}</p>`:''}
       <p class="sub">${body.approval?'You’ll approve the plan before work begins.':'The team will continue without plan approval.'} Questions always pause work.</p>

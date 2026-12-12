@@ -2,7 +2,7 @@
 
 An interactive Three.js campus for Codex and Claude Code. Find the person who represents a skill, give them a brief, and watch the team plan, ask questions, pass drafts to a reviewer and return a result.
 
-**[Explore the demo](https://hemu77.github.io/agent-office-3d/)** · [Run locally](#run-locally) · [50 related projects](References.md) · [Build status](https://github.com/hemu77/agent-office-3d/actions/workflows/pages.yml)
+**[Explore the demo](https://hemu77.github.io/agent-office-3d/)** · [Run locally](#run-locally) · [Routing benchmarks](docs/routing-study.md) · [128 papers](docs/routing-papers.md) · [50 projects](References.md) · [Build status](https://github.com/hemu77/agent-office-3d/actions/workflows/pages.yml)
 
 [![The office rotates as day turns to afternoon, evening and night](docs/office.gif)](https://hemu77.github.io/agent-office-3d/)
 
@@ -21,6 +21,14 @@ On Windows, install Node.js 24.12+, [RTK](https://github.com/rtk-ai/rtk) and the
 
 Sign in to at least one provider. Choose **New task**, enter a brief, then **Review task → Start task**. With one provider ready, automatic routing can run on that provider alone. With both ready, check the two providers in the preview. Keep the local server running while agents work. You can close the tab and return later.
 
+## How routing works
+
+Try **Build a React dashboard and a REST API and research competitors**. Auto-route looks for separate assignments, matches specialists and reserves a place for each relevant department. The preview shows why each person was picked, who reviews the work, what instructions are shared and how many calls are planned. You can change the roster before any calls.
+
+The public demo and a fresh local install use BM25 keyword ranking. For semantic matching on Windows x64, install Python 3.11 and run `rtk npm run setup:router` in the project folder, then restart the local server when idle. This downloads pinned CPU dependencies and model files, verifies the weights and builds a local INT8 model under `work/`. Allow several GB of free space. The local preview should say **SkillRet 109M INT8 + BM25**. Initial indexing takes a few seconds. If the model is missing, fails validation or the queue is full, the preview says **BM25**. Both routes work locally without sending your prompt anywhere.
+
+The hybrid ranked first among ten tested methods on the [SkillRet](https://huggingface.co/datasets/ThakiCloud/SKILLRET) confirmation subset. Its top suggestion matched a labeled skill for **78.76%** of 3,461 requests, versus **64.98%** for BM25. These are [retrieval results](docs/routing-study.md). Task completion and which provider gives the best answer remain separate questions.
+
 ## Explore the campus
 
 ![Finding Task Proof, opening the Goldfish specialist and following the character to a desk](docs/specialist.gif)
@@ -34,8 +42,8 @@ Every distinct discovered skill name gets one person. Multiple installed version
 ## Run a task
 
 1. Open **Agents → Add agent** or add someone directly in a department. **Automatic** uses the first assignment, selected skill, name and instructions in that order to place the person in Frontend, Backend, Research or General. You can also select a section. Give a **First assignment** to make this person the lead and preview a reviewer from the other provider if available. Choose **Start task** to confirm. An offline lead keeps the assignment in the browser composer until you sign in or leave the page. A profile alone becomes eligible for matching work without making any account calls.
-2. In **Office**, click **New task** and describe the work. Try “Draft an accessible checkout form and ask me which payment options to show.” Choose a section or let the app classify the prompt. Auto-routing chooses one section. Choose the team manually to combine specialties.
-3. Choose **Review task**. Check the names, models, planned calls and skill documents. Automatic selection takes each signed-in provider’s built-in role and then the newest matching custom roles, six total. Imported profiles are manual only. If a provider is signed out the automatic roster can be a single provider. Select the exact profiles when both are essential.
+2. In **Office**, click **New task** and describe the work. Try “Draft an accessible checkout form and ask me which payment options to show.” Auto-route can cover several departments. Selecting a section limits automatic matching to that section. A hand-picked team takes precedence.
+3. Choose **Review task**. Check the names, models, planned calls and skill documents. The router considers available skill personas, guides and custom roles and uses department leads for weak matches. It prefers a reviewer from the other provider when available. Up to six people can join. Imported CLI roles require manual assignment. Select the exact profiles when both providers are essential.
 4. **Start task** authorizes that roster. The first agent plans. With plan approval on, read the proposed plan and approve it before work starts. Turn the switch off before starting to let work continue after planning. A question always pauses the task until you answer. Other queued tasks can run during the pause.
 5. For two or more agents, contributors draft in order, the last agent reviews and the lead returns the final result. Every turn receives the preceding messages. For a single agent the lead both plans and answers. Open **Tasks** for full history and copy individual messages. The follow button in the camera controls tracks active assignments.
 

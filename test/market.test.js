@@ -32,7 +32,7 @@ test('routed team sees the answer, skill, plan, peer draft and review only after
   }});
   t.after(()=>m.close());
   const custom=m.addAgent({name:'Accessibility',provider:'claude',section:'Frontend',skill:'s'});
-  const b=prepare(m);
+  const b=prepare(m,{...input,agents:['codex-frontend','claude-frontend',custom.id]});
   assert.deepEqual(b.agents,['codex-frontend','claude-frontend',custom.id]);
   assert.ok(!m.state().skills[0].body);
   const {id}=m.create(b);
@@ -210,7 +210,7 @@ test('a transient failure saving the plan cannot skip approval on retry',async t
 test('queued tasks keep the chosen skill revision and newest agents stay eligible',async t=>{
   const m=open();t.after(()=>m.close());
   for(let i=0;i<7;i++) m.addAgent({provider:'codex',name:'UI '+i,section:'Frontend'});
-  const b=prepare(m,{...input,skill:'s'});
+  const b=prepare(m,{...input,prompt:'Use UI 6 and UI 5 and UI 4 and UI 3 and UI 2 and UI 1 and UI 0',skill:'s'});
   assert.equal(b.agents.length,6);
   assert.ok(b.agents.includes(m.custom.at(-1).id));
   const {id}=m.create(b);

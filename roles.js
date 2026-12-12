@@ -22,7 +22,14 @@ export function division(name,fallback){
   return fallback;
 }
 const names=s=>s.replaceAll('-',' ').replace(/\b[a-z]/g,c=>c.toUpperCase());
-const briefing=s=>s.body.match(/^description:\s*(.+)$/m)?.[1]?.replace(/^["']|["']$/g,'').slice(0,350)||'Apply the installed '+s.name+' workflow to the brief.';
+function briefing(s){
+  const header=s.body.replace(/^\uFEFF/,'').split(/^---[ \t]*$/m)[1]||'';
+  const field=header.match(/^description:[ \t]*([^\n]*)(\n(?:[ \t]+[^\n]*\n?)*)?/m);
+  const first=(field?.[1]||'').trim();
+  const start=/^[>|][+\-\d]*$/.test(first)?'':first;
+  const text=(start+' '+(field?.[2]||'')).trim().replace(/\s+/g,' ').replace(/^["']|["']$/g,'');
+  return text.slice(0,600)||'Apply the installed '+s.name+' workflow to the brief.';
+}
 export function populate(skills,builtin,profiles,roots,read,hash){
   const groups=Object.groupBy(skills,s=>s.name.split(' · ')[0].toLowerCase());
   const staff=builtin.map(a=>{

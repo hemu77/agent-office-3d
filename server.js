@@ -1,4 +1,5 @@
 import {assets} from './assets.js';
+import {configuredRanker} from './semantic.js';
 import {createServer} from 'node:http';
 import {spawn} from 'node:child_process';
 import {readFileSync,mkdirSync} from 'node:fs';
@@ -51,7 +52,7 @@ export function httpMarket(market){
         }
       } else if(req.method==='POST' && url.startsWith('/api/')) {
         const b=await payload(req);
-        if(url==='/api/preview') return send(res,market.preview(b));
+        if(url==='/api/preview') return send(res,await market.preview(b));
         if(url==='/api/tasks') return send(res,market.create(b));
         if(url==='/api/agents') return send(res,market.addAgent(b));
         let m=url.match(/^\/api\/agents\/([\w-]+)\/remove$/);
@@ -79,11 +80,13 @@ if(process.argv[1] && import.meta.url===pathToFileURL(process.argv[1]).href) {
   const options={filename:join(dir,demo?'demo.sqlite':'market.sqlite'),demo,catalog:discover(),providers:await providers()};
   // Acquire the listening socket before opening the task database. A second launch cannot interrupt live work.
   let market;
-  const server=httpMarket({state:()=>market.state(),preview:b=>market.preview(b),create:b=>market.create(b),
+  const ranker=configuredRanker();
+  const server=httpMarket({state:()=>market.state(),preview:b=>market.recommend(b,ranker),create:b=>market.create(b),
     addAgent:b=>market.addAgent(b),removeAgent:id=>market.removeAgent(id),action:(...args)=>market.action(...args)});
   server.on('error',err=>{console.error(err.code==='EADDRINUSE'?'Port already in use. Check the running market.':err.message);process.exitCode=1});
   server.listen(port,'127.0.0.1',()=>{
     market=new Market(options);
+    ranker?.prepare(market.eligible());
     console.log((demo?'Offline demo':'Agent Market')+' at http://127.0.0.1:'+port);
     if(process.argv.includes('--open') && process.platform==='win32') {
       const opener=spawn('rtk',['proxy','explorer.exe','http://127.0.0.1:'+port],{windowsHide:true,stdio:'ignore'});

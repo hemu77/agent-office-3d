@@ -11,6 +11,8 @@
     "build": "node site/build.js",
     "test": "node --test test/*.test.js",
     "test:office": "node test/office.e2e.mjs",
+    "setup:router": "node router-runtime/setup.mjs",
+    "bench:office": "node bench/office.mjs",
     "demo": "node server.js --demo"
   },
   "dependencies": {
