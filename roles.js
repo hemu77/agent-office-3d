@@ -1,0 +1,68 @@
+import {discipline} from './shared.js';
+import {join} from 'node:path';
+
+const responsibilities={
+ 'codex-frontend':'Design the smallest end-to-end user journey. Specify layout, components, interaction states and a concrete accessibility check.',
+ 'claude-frontend':'Challenge usability with long content, interrupted input and narrow viewports. Give the precise control, failing state and proposed correction.',
+ 'codex-backend':'Own the API contract and durable state transitions. Include an explicit failure path, validation and recovery.',
+ 'claude-backend':'Look for a false pass in retries, persistence, stale requests or access checks. Show the smallest reproducer and fix.',
+ 'codex-research':'Build an evidence ledger. State the scope, inclusion rule, provenance, counterevidence and limits of each claim.',
+ 'claude-research':'Attempt to disprove the lead conclusion. Identify an alternative explanation and the specific evidence that would distinguish it.',
+ 'codex-general':'Break the brief into deliverables and acceptance checks. Assign each unresolved decision to a person and integrate the final answer.',
+ 'claude-general':'Review the proposed result against the user’s original words. Identify missing conditions and the highest impact unsupported claim.'
+};
+const defaults={'codex-frontend':'design-taste-frontend','claude-frontend':'task-proof','codex-backend':'codebase-design','claude-backend':'verify-and-stop','codex-research':'research-proof','claude-research':'research-proof','codex-general':'task-proof','claude-general':'lean-build'};
+export function division(name,fallback){
+  if(/^(frontend-|chatgpt-apps|visualize$)/.test(name))return 'Frontend';
+  if(/^(diagnosing-bugs|domain-modeling|powershell-|attack-path-|safe-refactor|verify-fix|validation$)/.test(name))return 'Backend';
+  if(/^(task-proof|research-proof|brooks-)/.test(name))return name==='research-proof'?'Research':name==='task-proof'?'General':'Backend';
+  if(/visualization|canva|swiftui|ios-|shadcn|imagegen|prototype|style-sampling|cinetic|media-use|scrollytelling|diagram-layout/.test(name))return 'Frontend';
+  if(/-skill$|notebook|data-|research|latex|spreadsheet|excel|pdf|learn|papers|investigat|deeptutor|docs|evidence/.test(name))return 'Research';
+  if(/code|debug|security|vulnerability|finding|threat|risk|patch|merge|deployment|test|github|^gh-|worker|wrangler|backend|sql|cloud|supabase|git|stripe|sdk|api|backend|sandbox|durable|script/.test(name))return 'Backend';
+  return fallback;
+}
+const names=s=>s.replaceAll('-',' ').replace(/\b[a-z]/g,c=>c.toUpperCase());
+const briefing=s=>s.body.match(/^description:\s*(.+)$/m)?.[1]?.replace(/^["']|["']$/g,'').slice(0,350)||'Apply the installed '+s.name+' workflow to the brief.';
+export function populate(skills,builtin,profiles,roots,read,hash){
+  const groups=Object.groupBy(skills,s=>s.name.split(' · ')[0].toLowerCase());
+  const staff=builtin.map(a=>{
+    const method=groups[defaults[a.id]]?.find(s=>s.providers.includes(a.provider));
+    return {...a,skill:method?.id||'',instructions:responsibilities[a.id]+' '+discipline(a.section)};
+  });
+  const extras=[],guides=[];
+  for(const [name,versions] of Object.entries(groups)){
+    const s=versions[0],section=s.section;
+    const a={name:names(name),id:'skill-'+hash(name).slice(0,20),section,sourceName:name,
+      provider:s.providers[0],skill:s.id,variants:versions.map(v=>v.id),custom:false,imported:true,persona:true,
+      instructions:briefing(s)+' '+discipline(section)};
+    extras.push(a);
+    if(!['task-proof','research-proof'].includes(name))continue;
+    const refs=new Map();
+    for(const [,title,path] of s.body.matchAll(/\[([^\]]+)\]\((references\/[a-z-]+\.md)(?:#[^)]+)?\)/gi)) {
+      if(!refs.has(path))refs.set(path,title);
+    }
+    // These guides are nested one level deeper than the two routing manifests.
+    if(name==='task-proof')for(const file of ['interface-depth','ui-polish','backend-depth','design-handoff','frontend-effects'])refs.set('references/'+file+'.md',names(file));
+    for(const [path,label] of refs) {
+      const content=read(join(roots.get(s.id),path));
+      if(!content)continue;
+      const title=path.endsWith('readiness-drift.md')?'Goldfish · Readiness & drift':label.replace(/\b\w/,c=>c.toUpperCase());
+      const id='guide-'+hash(s.id+path+content).slice(0,20);
+      const room=/\/(frontend|ui-|interface-|design-)/.test(path)?'Frontend':/\/(backend|engineering)/.test(path)?'Backend':section;
+      guides.push({id,body:content,name:a.name+' / '+title,providers:[a.provider],section:room,identical:false,guide:true});
+      extras.push({...a,id:'person-'+id,name:title.replace(/^Ui /,'UI '),section:room,sourceName:path,skill:s.id,guide:id,variants:[s.id],parent:a.id,parentName:a.name,
+        instructions:'Own the '+title+' check within '+a.name+'. Apply the attached field guide and give a concrete acceptance test, counterexample and evidence gap. '+discipline(room)});
+    }
+  }
+  for(const a of extras){
+    if(a.parent) continue;
+    const parent=extras.find(b=>!b.parent && b!==a && a.sourceName.startsWith(b.sourceName+'-') && !b.guide);
+    if(parent){a.parent=parent.id;a.parentName=parent.name;a.section=parent.section}
+  }
+  for(const p of profiles) {
+    if(/correctness|diff |pr mapper|test gap/.test(p.name))p.section='Backend';
+    if(/investigator|curator/.test(p.name))p.section='Research';
+    if(/builder/.test(p.name))p.section='Frontend';
+  }
+  return {skills:skills.sort((a,b)=>a.name.localeCompare(b.name)),guides,agents:[...staff,...profiles,...extras]};
+}

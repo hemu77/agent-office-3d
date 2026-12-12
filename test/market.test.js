@@ -1,0 +1,222 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import {once} from 'node:events';
+import {setTimeout as delay} from 'node:timers/promises';
+import {mkdtempSync,mkdirSync} from 'node:fs';
+import {join} from 'node:path';
+import {Market} from '../market.js';
+import {builtin,classify} from '../catalog.js';
+import {populate} from '../roles.js';
+import {hash} from '../catalog.js';
+import {httpMarket} from '../server.js';
+import {argsFor,parseReply,demoProvider} from '../providers.js';
+import {createPreview} from '../preview.js';
+
+mkdirSync('work',{recursive:true});
+const providers={codex:demoProvider(),claude:demoProvider()};
+const catalog={agents:builtin,skills:[{id:'s',name:'test',body:'Apply the chosen rubric.',providers:['codex'],section:'Research'}]};
+const input={prompt:'Draft a frontend form',section:'Auto',approval:true,agents:[],skill:''};
+const good=async({agent,stage})=>({message:agent.name+' '+stage,question:''});
+const open=(overrides={})=>new Market({filename:':memory:',catalog,providers,call:good,...overrides});
+function prepare(m,b=input){const p=m.preview(b);return {...b,section:p.section,agents:p.agents,token:p.token}}
+async function until(task,status) {
+  for(let i=0;i<100 && task.status!==status;i++) await delay(5);
+  assert.equal(task.status,status,task.error||JSON.stringify(task.events));
+}
+test('routed team sees the answer, skill, plan, peer draft and review only after each gate',async t=>{
+  const calls=[];
+  const m=open({call:async ctx=>{
+    calls.push(ctx);
+    if(calls.length===1) return {message:'Initial plan',question:'Which users?'};
+    return good(ctx);
+  }});
+  t.after(()=>m.close());
+  const custom=m.addAgent({name:'Accessibility',provider:'claude',section:'Frontend',skill:'s'});
+  const b=prepare(m);
+  assert.deepEqual(b.agents,['codex-frontend','claude-frontend',custom.id]);
+  assert.ok(!m.state().skills[0].body);
+  const {id}=m.create(b);
+  assert.equal(m.create(b).id,id);
+  const task=m.tasks[0];
+  await until(task,'waiting');
+  assert.equal(calls.length,1);
+  assert.throws(()=>m.action(id,'approve',{rev:task.rev}),/no longer/);
+  assert.throws(()=>m.removeAgent(custom.id),/unfinished/);
+  const rev=task.rev;
+  m.action(id,'answer',{rev,text:'First-time users'});
+  assert.throws(()=>m.action(id,'answer',{rev,text:'stale'}),/changed/);
+  await until(task,'approval');
+  assert.equal(calls.length,2);
+  assert.match(calls[1].prompt,/First-time users/);
+  m.action(id,'approve',{rev:task.rev});
+  await until(task,'done');
+  assert.deepEqual(calls.map(x=>x.stage),['plan','plan','work','work','review','result']);
+  assert.ok(calls.every(c=>c.prompt.includes('Apply the chosen rubric.')));
+  assert.match(calls.at(-1).prompt,/Accessibility review/);
+  assert.match(calls.at(-2).prompt,/Interface engineer work/);
+  m.removeAgent(custom.id);
+  assert.equal(m.state().tasks[0].roster.at(-1).name,'Accessibility');
+});
+test('exact preview, unavailable providers, agent identity and approval selection are enforced',async t=>{
+  const m=open({providers:{...providers,claude:{ready:false,detail:'Sign in'}}});t.after(()=>m.close());
+  const b=prepare(m);
+  assert.deepEqual(b.agents,['codex-frontend']);
+  assert.throws(()=>m.create({...b,approval:false}),/changed/);
+  assert.throws(()=>m.create({...b,prompt:'other'}),/changed/);
+  assert.throws(()=>m.preview({...input,agents:['claude-frontend']}),/Sign in/);
+  assert.throws(()=>m.preview({...input,agents:['missing']}),/matching/);
+  assert.throws(()=>m.preview({...input,skill:'../secret'}),/missing/);
+  assert.throws(()=>m.addAgent({provider:'x',section:'General'}),/provider/);
+  assert.equal(m.tasks.length,0);
+  m.create({...prepare(m,{...input,approval:false})});
+  await until(m.tasks[0],'done');
+  assert.deepEqual(m.tasks[0].events.map(x=>x.type),['route','plan','result']);
+});
+test('cancelled calls cannot publish late output or block the next job',async t=>{
+  let release;
+  const m=open({call:ctx=>ctx.task.prompt==='one'?new Promise(r=>{release=r}):good(ctx)});t.after(()=>m.close());
+  const {id}=m.create(prepare(m,{...input,prompt:'one'}));
+  const first=m.tasks[0];
+  m.create(prepare(m,{...input,prompt:'two',approval:false}));
+  assert.equal(m.tasks[0].status,'queued');
+  m.action(id,'cancel',{rev:first.rev});
+  release({message:'late',question:''});
+  await until(m.tasks[0],'done');
+  assert.equal(first.status,'cancelled');
+  assert.equal(first.events.some(e=>e.text==='late'),false);
+});
+test('reopening SQLite preserves pending approvals and never reruns interrupted paid steps',async t=>{
+  const filename=join(mkdtempSync('work/check-'),'test.sqlite');
+  let m=open({filename});
+  const {id}=m.create(prepare(m));await until(m.tasks[0],'approval');m.close();
+  const calls=[];
+  m=open({filename,call:async c=>{calls.push(c.stage);return new Promise(()=>{})}});
+  assert.equal(m.tasks[0].status,'approval');
+  m.action(id,'approve',{rev:m.tasks[0].rev});assert.deepEqual(calls,['work']);m.close();
+  m=open({filename,call:async c=>{calls.push(c.stage);return good(c)}});t.after(()=>m.close());
+  const task=m.tasks[0];
+  assert.equal(task.status,'failed');assert.equal(calls.length,1);
+  m.action(id,'retry',{rev:task.rev});await until(task,'done');
+  assert.deepEqual(calls,['work','work','review','result']);
+});
+test('local HTTP boundary, invalid input and replay',async t=>{
+  const m=open();const server=httpMarket(m);server.listen(0,'127.0.0.1');await once(server,'listening');
+  t.after(()=>{server.close();m.close()});
+  const root='http://127.0.0.1:'+server.address().port;
+  const send=(path,body,headers={})=>fetch(root+path,{method:'POST',body:JSON.stringify(body),headers:{'Content-Type':'application/json','X-Market':'1',...headers}});
+  assert.equal((await fetch(root+'/api/state',{headers:{origin:'https://other.example'}})).status,403);
+  assert.equal((await send('/api/agents',{}, {'X-Market':''})).status,403);
+  assert.equal((await send('/api/preview',{...input,prompt:'a'.repeat(64001)})).status,413);
+  assert.equal((await send('/api/preview',[])).status,400);
+  assert.equal((await fetch(root+'/data/market.sqlite')).status,404);
+  const p=await (await send('/api/preview',input)).json();
+  const jobs=await Promise.all([1,2].map(()=>send('/api/tasks',{...input,...p}).then(r=>r.json())));
+  assert.ok(jobs[0].id);assert.deepEqual(jobs[0],jobs[1]);
+  const {tasks}=await (await fetch(root+'/api/state')).json();
+  assert.equal(tasks.length,1);assert.equal(tasks[0].status,'approval');
+  assert.equal(tasks[0].token,undefined);
+});
+test('CLI flags and structured results',()=>{
+  const ca=argsFor('claude','default'),co=argsFor('codex','gpt-6.3-astra');
+  assert.equal(ca[ca.indexOf('--tools')+1],'');assert.ok(ca.includes('--strict-mcp-config'));
+  assert.ok(co.includes('read-only'));assert.ok(co.includes('--ignore-user-config'));
+  const reply={message:'Draft',question:''};
+  assert.deepEqual(parseReply('claude',JSON.stringify({structured_output:reply})),reply);
+  assert.deepEqual(parseReply('codex',JSON.stringify(reply)),reply);
+  assert.throws(()=>parseReply('claude','{"is_error":true}'),/invalid/);
+  assert.throws(()=>parseReply('codex','not JSON'),/invalid/);
+});
+test('section classification',()=>{
+  for(const [text,s] of [['Research user needs','Research'],['Back-end API','Backend'],['React UI','Frontend'],['Write a poem','General']]) assert.equal(classify(text),s);
+});
+test('sample offices isolate visitor input and enforce the approved roster',async t=>{
+  const demo=createPreview(),other=createPreview();
+  assert.equal(demo.agents.length,306);
+  assert.equal(new Set(demo.agents.map(a=>a.id)).size,306);
+  const profile=demo.post('agents',{name:'Demo sentinel',provider:'claude',section:'Backend'});
+  const b={...input,agents:[profile.id,'codex-backend'],section:'Backend'};
+  const review=demo.post('preview',b);
+  assert.throws(()=>demo.post('tasks',{...b,approval:false,token:review.token}),/changed/);
+  demo.call=good;
+  const {id}=demo.post('tasks',{...b,token:review.token});
+  await until(demo.tasks[0],'approval');
+  demo.post('tasks/'+id+'/approve',{rev:demo.tasks[0].rev});
+  await until(demo.tasks[0],'done');
+  assert.equal(other.tasks.length,0);
+  assert.ok(!JSON.stringify(other.state()).includes('Demo sentinel'));
+});
+test('specialists keep the reporting line while joining their own departments',()=>{
+  const task={name:'task-proof',id:'proof',providers:['codex'],body:'[Engineering](references/engineering.md)',section:'General'};
+  const {agents}=populate([task],builtin,[],new Map([['proof','root']]),()=> 'Acceptance checklist',hash);
+  const parent=agents.find(a=>a.sourceName==='task-proof');
+  for(const [name,section] of [['engineering','Backend'],['ui-polish','Frontend'],['backend-depth','Backend']]){
+    const child=agents.find(a=>a.sourceName==='references/'+name+'.md');
+    assert.equal(child.parent,parent.id);
+    assert.equal(child.section,section);
+  }
+});
+test('a new lead joins the right room without running or storing its first assignment before review',async t=>{
+  const calls=[];
+  const m=open({call:async ctx=>{calls.push([ctx.agent.id,ctx.stage]);return good(ctx)}});
+  t.after(()=>m.close());
+  const add=(name,extra={})=>m.addAgent({provider:'claude',section:'Auto',name,...extra}).id;
+  const prompt='Draft a storage API for the reading list';
+  const lead=add('Interface specialist',{skill:'s',assignment:prompt});
+  add('Reviewer',{skill:'s'});
+  add('Accessibility expert');
+  add('Assistant',{instructions:'Check the database schema.'});
+  add('UI designer',{section:'Research',assignment:prompt});
+  add('Editor');
+  assert.deepEqual(m.custom.map(a=>a.section),['Backend','Research','Frontend','Backend','Research','General']);
+  assert.throws(()=>add('Bad input',{assignment:'x'.repeat(8001)}),/First assignment/);
+  assert.ok(!JSON.stringify(m.state()).includes(prompt));
+  const body=prepare(m,{...input,prompt,agents:[lead,'codex-backend'],approval:false});
+  assert.deepEqual(calls,[]);
+  assert.equal(m.tasks.length,0);
+  m.create(body);
+  await until(m.tasks[0],'done');
+  assert.deepEqual(calls,[[lead,'plan'],[lead,'work'],['codex-backend','review'],[lead,'result']]);
+});
+test('two installed variants become one person, a guide specialist sends its parent and guide',async t=>{
+  const methods=['codex','claude'].map(provider=>({name:'task-proof · '+provider,id:provider,providers:[provider],
+    body:'[Goldfish](references/readiness-drift.md) '+provider,section:'General'}));
+  const collection=populate(methods,builtin,[],new Map([['codex','root']]),path=>path.endsWith('readiness-drift.md')?'Distinct acceptance evidence':'',hash);
+  const people=collection.agents.filter(a=>a.persona);
+  assert.equal(people.length,2);
+  assert.equal(people[1].parent,people[0].id);
+  assert.deepEqual(people[0].variants,['codex','claude']);
+  const sent=[];
+  const m=open({catalog:collection,call:async ctx=>{sent.push(ctx.prompt);return good(ctx)}});
+  t.after(()=>m.close());
+  const spec=prepare(m,{...input,agents:[people[1].id],approval:false});
+  m.create(spec);await until(m.tasks[0],'done');
+  assert.ok(sent.every(p=>p.includes('Distinct acceptance evidence')&&p.includes('readiness-drift.md')));
+  assert.ok(!JSON.stringify(m.state()).includes('Distinct acceptance evidence'));
+  assert.deepEqual(m.preview(input).agents,['codex-frontend','claude-frontend']);
+});
+test('a transient failure saving the plan cannot skip approval on retry',async t=>{
+  const filename=join(mkdtempSync('work/commit-'),'test.sqlite');
+  const calls=[];
+  let m=open({filename,call:async ctx=>{calls.push(ctx.stage);return good(ctx)}});
+  m.db.exec("CREATE TRIGGER reject_plan BEFORE UPDATE ON tasks WHEN json_extract(NEW.data,'$.status')='approval' BEGIN SELECT RAISE(ABORT,'temporary storage issue'); END");
+  const {id}=m.create(prepare(m));
+  await until(m.tasks[0],'failed');
+  m.db.exec('DROP TRIGGER reject_plan');m.close();
+  m=open({filename,call:async ctx=>{calls.push(ctx.stage);return good(ctx)}});t.after(()=>m.close());
+  m.action(id,'retry',{rev:m.tasks[0].rev});
+  await until(m.tasks[0],'approval');
+  assert.deepEqual(calls,['plan','plan']);
+});
+test('queued tasks keep the chosen skill revision and newest agents stay eligible',async t=>{
+  const m=open();t.after(()=>m.close());
+  for(let i=0;i<7;i++) m.addAgent({provider:'codex',name:'UI '+i,section:'Frontend'});
+  const b=prepare(m,{...input,skill:'s'});
+  assert.equal(b.agents.length,6);
+  assert.ok(b.agents.includes(m.custom.at(-1).id));
+  const {id}=m.create(b);
+  await until(m.tasks[0],'approval');
+  m.catalog={...catalog,skills:[]};
+  m.action(id,'approve',{rev:m.tasks[0].rev});
+  await until(m.tasks[0],'done');
+  assert.equal(JSON.stringify(m.state()).includes('Apply the chosen rubric.'),false);
+});
