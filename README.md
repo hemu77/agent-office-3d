@@ -56,6 +56,8 @@ Only one CLI call runs at a time. Each step has a 150-second timeout. Use **Canc
 
 ## Development
 
+After installing development dependencies, run `rtk npm run test:office` to check all four departments in Chrome. Set `CHROME_PATH` if Chrome is installed in a different location. The test adds a lead in each room, checks the active worker label, and verifies the handoff and result with an in-memory database and simulated replies.
+
 From PowerShell in the project folder, use `rtk npm ci --ignore-scripts` for a clean dependency install, `rtk npm test` for the local tests and `rtk npm start` to launch the service. **Start Agent Market.cmd** also handles dependency installation from the lockfile. A packaged copy can use the bundled runtime files offline.
 
 Run `rtk npm run demo` and open **http://127.0.0.1:4318** for an isolated simulation with no model calls. Type “Ask me first?” to exercise the question, reply, approval and completion steps. The demo writes only to `data/demo.sqlite`.

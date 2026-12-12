@@ -668,7 +668,10 @@ export function createMarket(container,onPick) {
     cam.position.set(pose.x+66*sin(pose.yaw)*cos(pose.pitch),targetY+66*sin(pose.pitch),pose.z+66*cos(pose.yaw)*cos(pose.pitch));
     cam.lookAt(pose.x,targetY,pose.z);cam.left=-w/2/u;cam.right=-cam.left;cam.top=h/2/u;cam.bottom=-cam.top;
     cam.updateProjectionMatrix();cam.updateMatrixWorld();
-    world.animate(t,dt,live.worker,motion.matches,pose,Math.hypot(w,h)/(1.57*u),hoveredAgent,tracking);
+    // A working person returns to the desk. Their task label replaces the greeting.
+    const greeting=hoveredAgent===live.worker?null:hoveredAgent;
+    if(hover && hover.a.id===live.worker)hover=null;
+    world.animate(t,dt,live.worker,motion.matches,pose,Math.hypot(w,h)/(1.57*u),greeting,tracking);
     renderer.render(scene,cam);root.classList.add('rendered');
     if(!hover)tip.hidden=true;
     const occupied=[];
@@ -693,7 +696,9 @@ export function createMarket(container,onPick) {
           place(tip,{x:clamp(a.screen.x,85,w-85),y:max(35,a.screen.y-1.15*u-16)});
         }
       }
-      if(a.a.id===hoveredAgent&&!hover&&pose.zoom>2.75){tip.textContent=a.a.name;tip.hidden=false}if(a===hover||(!hover&&a.a.id===hoveredAgent&&pose.zoom>2.75))place(tip,{x:clamp(a.screen.x,85,w-85),y:max(30,a.screen.y-1.25*u-22)});
+      const showName=!hover&&a.a.id===greeting&&pose.zoom>2.75;
+      if(showName){tip.textContent=a.a.name;tip.hidden=false}
+      if(a===hover||showName)place(tip,{x:clamp(a.screen.x,85,w-85),y:max(30,a.screen.y-1.25*u-22)});
     }
     if(live.worker){
       const actor=world.people.find(a=>a.a.id===live.worker);
