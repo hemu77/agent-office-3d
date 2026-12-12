@@ -113,7 +113,8 @@ export class Workflow {
     const route=this.route(b);
     const rooms=[...new Set(route.team.map(a=>a.section))];
     return {section:route.section,agents:route.agents,skills:route.skills,calls:steps(route.team).length,token:this.issue(route),
-      routing:{rooms,method:recommendation?.method||'Selected team',reasons:recommendation?.reasons||[]}};
+      routing:{rooms,method:recommendation?.method||'Selected team',reasons:recommendation?.reasons||[],
+        suggestions:recommendation?.suggestions||[]}};
   }
   create(b) {
     const token=field(b.token,'Confirmation',120);

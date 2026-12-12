@@ -4,6 +4,8 @@ import {readFileSync,existsSync,createReadStream} from 'node:fs';
 import {createHash} from 'node:crypto';
 import {join} from 'node:path';
 import {capability,intents} from './planner.js';
+import {indexDocuments,cosine,words} from './rank.js';
+import {buildEvidence,rerank} from './rerank.js';
 import {policy} from './weights.js';
 export const work=fileURLToPath(new URL('./work/',import.meta.url));
 export const models={
@@ -67,8 +69,8 @@ export async function encoder(model,device='cpu'){
 export function createRanker(settings=policy,load=encoder){
   const {model,fusion}=settings;
   const cache=new Map();
-  let previous=Promise.resolve(),running=0,engine;
-  async function compute(people,prompt){
+  let previous=Promise.resolve(),running=0,engine,index;
+  async function compute(people,prompt,documents){
     engine??=await load(model);
     const cards=new Map(),missing=new Map();
     for(const a of people){
@@ -84,19 +86,40 @@ export function createRanker(settings=policy,load=encoder){
     for(const a of people)if(cache.has(a.id))cards.set(a.id,cache.get(a.id).vector);
     for(const key of cache.keys())if(!cards.has(key))cache.delete(key);
     const texts=[...new Set(intents(prompt).slice(0,12).map(p=>p.text).filter(Boolean))];
+    const full=prompt.trim();
+    const compare=documents && model==='edge109' && fusion==='mix10' && cards.size>=4
+      && words(full).length>=6 && !/\b(?:without|exclude|except|avoid|skip|no|not|don['’]t)\b/i.test(full);
+    if(compare&&!texts.includes(full))texts.push(full);
     const queries=new Map();
     if(texts.length){
       const v=await engine.encode(texts);
       texts.forEach((text,i)=>queries.set(text,v[i]));
     }
     const label=(model==='edge109'?'SkillRet 109M INT8':'SkillRet 22M')+(fusion==='cosine'?'':' + BM25');
-    return {cards,queries,label,fusion};
+    let second;
+    if(compare){
+      const candidates=people.filter(a=>cards.has(a.id));
+      const content=new Map(documents.map(d=>[d.id,d.body]));
+      const entries=candidates.map(a=>cache.get(a.id));
+      const bodies=candidates.map(a=>content.get(a.guide||a.skill)||'');
+      // Invalidate lexical evidence when a profile, version or eligible provider changes.
+      if(index?.entries.length!==entries.length||entries.some((entry,i)=>entry!==index.entries[i]||bodies[i]!==index.bodies[i])){
+        const names=entries.map(e=>e.text);
+        index={entries,bodies,lookup:indexDocuments(names),features:buildEvidence(names,bodies)};
+      }
+      const {bm25,overlap}=index.lookup(full);
+      const sims=Float32Array.from(entries,e=>cosine(queries.get(full),e.vector));
+      const {ranked,clear}=rerank(index.features(full,bm25,sims));
+      const ids=ranked.filter(({i})=>overlap[i]>=2).map(({i})=>candidates[i].id);
+      second={ids,clear:clear&&overlap[ranked[0].i]>=2};
+    }
+    return {cards,queries,label,fusion,second};
   }
   return {
-    prepare(people,prompt=''){
+    prepare(people,prompt='',documents=null){
       if(running>=3)return Promise.resolve(null);
       running++;
-      const pending=previous.then(()=>compute(people,prompt)).catch(()=>{
+      const pending=previous.then(()=>compute(people,prompt,documents)).catch(()=>{
         console.warn('Local embedding unavailable. Using BM25 for this preview.');
         return null;
       }).finally(()=>running--);

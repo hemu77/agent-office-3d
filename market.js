@@ -18,7 +18,8 @@ export class Market extends Workflow {
   }
   async recommend(b,ranker){
     if(!ranker||!Array.isArray(b.agents)||b.agents.length||typeof b.prompt!=='string'||b.prompt.length>8000)return this.preview(b);
-    const signals=await ranker.prepare(this.eligible(),b.prompt);
+    const documents=b.section==='Auto'&&!b.skill?[...this.catalog.skills,...(this.catalog.guides||[])]:null;
+    const signals=await ranker.prepare(this.eligible(),b.prompt,documents);
     return this.preview(b,signals);
   }
   sign(route,nonce){

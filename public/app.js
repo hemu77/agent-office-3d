@@ -515,6 +515,7 @@ async function reviewTask(body){
     const preview=await post('preview',body);
     const team=preview.agents.map(agent);
     if(team.some(a=>!a)) throw Error('The team changed. Please review the task again.');
+    const alternatives=(preview.routing?.suggestions||[]).map(agent).filter(Boolean);
     previewBody={...body,section:preview.section,agents:preview.agents,token:preview.token};
     const evidence=team.map(a=>"<p><strong>"+esc(a.name)+"</strong> · "+esc(a.instructions || "Apply the section workflow.")+"</p>").join("");
     const rows=team.map((a,i)=>`<div class="list-item">${avatar(a.provider)}<div class="grow"><strong>${esc(a.name)}</strong>
@@ -525,6 +526,8 @@ async function reviewTask(body){
     show('Review task',`<div class="message">${esc(prompt)}</div>
       <div class="row"><h3>${esc(preview.section)} team</h3> <span class="meta">${preview.calls} planned calls</span></div>
       ${preview.routing?`<p class="sub">${esc(preview.routing.method)} · ${esc(preview.routing.rooms.join(' + '))}</p>`:''}
+      ${alternatives.length?`<div class="callout warn"><strong>No clear specialist match</strong><br>Keep the department lead or preview a different lead.
+        <div class="actions">${alternatives.map(a=>button('try-lead',esc(a.name),'',a.id)).join('')}</div></div>`:''}
       <div class="list">${rows}</div><details class="preview"><summary>Team instructions</summary>${evidence}</details>
       ${preview.skills.length?`<p class="sub"><strong>Shared skills</strong> · ${esc(preview.skills.map(skillName).join(', '))}</p>`:''}
       <p class="sub">${body.approval?'You’ll approve the plan before work begins.':'The team will continue without plan approval.'} Questions always pause work.</p>
@@ -608,6 +611,10 @@ document.addEventListener('click',event=>{
     case 'detach': skill=''; renderMarket(); break;
     case 'pick-agents': chooseAgents(); break;
     case 'auto': chosen=[]; dialog.close(); renderMarket(); break;
+    case 'try-lead': submit(control,async()=>{
+      const {prompt,approval,section,agents,skill}=previewBody;
+      await reviewTask({prompt,approval,section,skill,agents:[value,...agents.slice(1)]});
+    });break;
     case 'example': {
       const [section,,prompt]=examples[value];
       if($('#prompt').value.trim()) confirmDialog('Replace this draft?',`<p>Use this example in place of your draft and team selection?</p><p class="message">${esc(prompt)}</p>`,'Replace draft','replace',value,true);

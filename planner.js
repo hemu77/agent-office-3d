@@ -84,6 +84,21 @@ export function analyze(prompt,agents,skill,section,dense){
   }
   if(!targets.size)targets.add(manual?section:'General');
   const rooms=[...targets],primary=rooms[0];
+  let suggestions=[];
+  const second=dense?.second;
+  if(second&&!manual&&!skill){
+    const inRoom=experts.filter(a=>a.section===primary);
+    const matches=second.ids.filter(id=>inRoom.some(a=>a.id===id));
+    const explicit=inRoom.some(a=>scores.get(a.id)>=1);
+    if(!explicit){
+      // A weak first place should not automatically attach a specialist's instructions.
+      for(const a of inRoom)scores.delete(a.id);
+      if(second.clear&&matches.length&&matches[0]===second.ids[0]){
+        scores.set(matches[0],1);
+        reasons.set(matches[0],'Full brief and skill match');
+      }else suggestions=matches.slice(0,3);
+    }
+  }
   const ranked=experts.filter(a=>scores.has(a.id)).sort((l,r)=>scores.get(r.id)-scores.get(l.id));
   const available=agents.filter(core);
   // Reserve one contributor per department before taking extra specialists.
@@ -101,5 +116,5 @@ export function analyze(prompt,agents,skill,section,dense){
     const fallback=available.find(a=>targets.has(a.section)&&!pick.includes(a));
     if(fallback&&pick.length<6){pick.push(fallback);reasons.set(fallback.id,'Peer review')}
   }
-  return {primary,rooms,agents:pick.map(a=>a.id),method:dense?.label||'BM25',reasons:pick.map(a=>reasons.get(a.id)||'Department lead')};
+  return {primary,rooms,agents:pick.map(a=>a.id),method:dense?.label||'BM25',suggestions,reasons:pick.map(a=>reasons.get(a.id)||'Department lead')};
 }

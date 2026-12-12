@@ -27,7 +27,9 @@ Try **Build a React dashboard and a REST API and research competitors**. Auto-ro
 
 The public demo and a fresh local install use BM25 keyword ranking. For semantic matching on Windows x64, install Python 3.11 and run `rtk npm run setup:router` in the project folder, then restart the local server when idle. This downloads pinned CPU dependencies and model files, verifies the weights and builds a local INT8 model under `work/`. Allow several GB of free space. The local preview should say **SkillRet 109M INT8 + BM25**. Initial indexing takes a few seconds. If the model is missing, fails validation or the queue is full, the preview says **BM25**. Both routes work locally without sending your prompt anywhere.
 
-The hybrid ranked first among ten tested methods on the [SkillRet](https://huggingface.co/datasets/ThakiCloud/SKILLRET) confirmation subset. Its top suggestion matched a labeled skill for **78.76%** of 3,461 requests, versus **64.98%** for BM25. These are [retrieval results](docs/routing-study.md). Task completion and which provider gives the best answer remain separate questions.
+On detailed automatic requests the local router also compares the full brief with the top 24 skill cards and their instructions. If the choice is unclear, keep the proposed department lead or preview an alternative. Changing the lead creates a fresh preview before any work starts.
+
+The [first-stage hybrid](docs/routing-study.md) scored 78.76% first-choice accuracy on 3,461 [SkillRet](https://huggingface.co/datasets/ThakiCloud/SKILLRET) confirmation queries. The [second stage](docs/second-stage.md) raised this to **81.91% overall**. The clear-match subset reached 97.92% at 58.48% coverage. The all-request target of 95% remains open. These figures measure public skill retrieval. Local task completion and provider quality remain separate questions.
 
 ## Explore the campus
 

@@ -7,6 +7,7 @@ import {demoProvider} from '../providers.js';
 import {createRanker} from '../semantic.js';
 import {indexDocuments,fuse} from '../rank.js';
 import {classifyTask} from '../planner.js';
+import {buildEvidence,rerank} from '../rerank.js';
 
 const providers={codex:demoProvider(),claude:demoProvider()};
 const input={prompt:'Build a React dashboard and a REST API and research competitors',approval:true,agents:[],section:'Auto',skill:''};
@@ -105,4 +106,50 @@ test('fusion uses document order for ties and normalized BM25 values',()=>{
   assert.ok(scores[0]>scores[1]&&scores[1]>scores[2]);
   const rrf=fuse(result,sims,'rrf');
   assert.ok(Math.abs(rrf[0]-(1/41+1/42))<1e-6);
+});
+test('a close specialist match offers a new signed preview without sharing speculative instructions',t=>{
+  const m=open(t),b={...input,prompt:'Repair the API delivery retries for failed callbacks'};
+  const person=m.agents.find(a=>a.persona&&a.skill==='webhooks');
+  const signals={cards:new Map(),queries:new Map(),second:{ids:[person.id],clear:false}};
+  const p=m.preview(b,signals);
+  assert.equal(p.agents[0],'codex-backend');
+  assert.deepEqual(p.routing.suggestions,[person.id]);
+  assert.ok(!p.skills.includes(person.skill));
+  const picked={...b,agents:[person.id,...p.agents.slice(1)]};
+  assert.throws(()=>m.create({...picked,token:p.token}),/changed/);
+  const confirmed=m.preview(picked);
+  assert.ok(confirmed.skills.includes(person.skill));
+  assert.notEqual(confirmed.token,p.token);
+  signals.second.clear=true;
+  const auto=m.preview(b,signals);
+  assert.equal(auto.agents[0],person.id);
+  assert.equal(auto.routing.reasons[0],'Full brief and skill match');
+  assert.deepEqual(m.preview({...b,section:'Research'},signals).routing.rooms,['Research']);
+  assert.equal(m.tasks.length,0);
+});
+test('duplicate evidence cannot yield a clear winner, finite scores with empty documents',()=>{
+  const docs=Array(30).fill('Interface | form controls');
+  const rank=buildEvidence(docs,docs.map(()=>''));
+  const result=rerank(rank('form',new Float32Array(30),new Float32Array(30).fill(.5)));
+  assert.equal(result.ranked.length,24);
+  assert.equal(result.ranked[0].i,0);
+  assert.ok(result.ranked.every(a=>Number.isFinite(a.score)));
+  assert.equal(result.clear,false);
+  assert.equal(rerank([]).clear,false);
+});
+test('reranker reads skill bodies locally, and changes to availability invalidate cached candidates',async t=>{
+  const m=open(t);
+  for(const name of ['Delivery','Replays','Web callbacks','Sequences'])
+    m.addAgent({name,section:'Backend',instructions:'Schedule retries for failed callbacks',provider:'codex'});
+  const fake=async()=>({encode:async texts=>texts.map(()=>new Float32Array([1,0])),async close(){}});
+  const ranker=createRanker({model:'edge109',fusion:'mix10'},fake);
+  const prompt='Handle failed callbacks using retries for delivery incidents';
+  const before=await ranker.prepare(m.eligible(),prompt,m.catalog.skills);
+  assert.ok(before.second.ids.length>=4);
+  const id=m.custom[0].id;
+  assert.ok(before.second.ids.includes(id));
+  m.removeAgent(id);
+  assert.ok(!(await ranker.prepare(m.eligible(),prompt,m.catalog.skills)).second.ids.includes(id));
+  assert.equal((await ranker.prepare(m.eligible(),prompt+' without notifications',m.catalog.skills)).second,undefined);
+  await ranker.close();
 });
