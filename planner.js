@@ -1,5 +1,6 @@
 import {describe,indexDocuments,cosine,fuse} from './rank.js';
 const domains=[
+  ['Backend',/\b(?:pull requests?|pr review|review (?:a |the |this )?pr)\b/i],
   ['Research',/\b(?:research|researcher|investigate|compare|comparison|literature|citations?|studies|survey|benchmark|evidence|analysis|analyze|interviews?|competitor[s]?|market size|pricing study|find sources|sources?|academic|paper|data science|dataset|statistics|search)\b/i],
   ['Frontend',/\b(?:front ?end|ui|ux|a11y|accessib\w*|visual\w*|figma|three\.?js|webgl|3d|render\w*|animations?|motion|art|videos?|graphics|html|css|react|vue|svelte|mobile|app screen|screen[s]?|layout|sidebar|keyboard|contrast|wireframes?|navigation|navbar|button[s]?|responsive|dashboard|onboarding|website|web page|pages?|interface[s]?|components?|forms?|browser|playwright|hyperframes|remotion|mvp|game|ios|android|tablet[s]?|modal|menu|typography|tailwind)\b/i],
   ['Backend',/\b(?:back ?end|api[s]?|graphql|rest|endpoints?|servers?|serverless|db|sql|databases?|storage|persist\w*|postgres\w*|mysql|sqlite|redis|mongo\w*|auth\w*|oauth\w*|log ?in|security|worker[s]?|queue[s]?|cloudflare|deploy\w*|docker|ci\/cd|schema|migration[s]?|webhook[s]?|middleware|retry|retries|caching|cache|tokens?|cli|integrat\w*|service[s]?|architecture|correctness|code|refactor\w*|pipeline[s]?|kubernetes)\b/i]
@@ -37,9 +38,18 @@ function hasName(text,name){
   return (' '+tokenized(text)+' ').includes(' '+tokenized(n)+' ');
 }
 const core=a=>!a.custom&&!a.imported;
+// A shared technology alone is insufficient evidence for a narrower specialty.
+function fitsBrief(a,text){
+  if(/\bdata visualizations?\b/.test(normalize(a.name))){
+    return /\b(?:visuali[sz]\w*|charts?|graphs?|plots?|diagrams?|dashboards?|maps?|histograms?|heatmaps?|dataviz)\b/.test(text);
+  }
+  return true;
+}
 export function analyze(prompt,agents,skill,section,dense){
   const manual=section!=='Auto',parts=intents(prompt);
-  const experts=agents.filter(a=>!core(a)),lookup=indexDocuments(experts.map(capability));
+  const requested=parts.slice(0,12).map(p=>p.text).join(' ');
+  const experts=agents.filter(a=>!core(a)&&(a.skill&&a.skill===skill||fitsBrief(a,requested)));
+  const lookup=indexDocuments(experts.map(capability));
   const pick=[];
   const scores=new Map(),reasons=new Map();
   const targets=new Set();

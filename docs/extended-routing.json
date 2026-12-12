@@ -1,0 +1,34 @@
+{
+  "developmentHits": 798,
+  "developmentN": 931,
+  "current": {
+    "n": 3461,
+    "hits": 2835,
+    "hit1": 0.819127419820861,
+    "ndcg10": 0.8135495396835084,
+    "accepted": 2024,
+    "acceptedHits": 1982,
+    "singleHits": 1303,
+    "multiHits": 1532,
+    "deferredHits": 853
+  },
+  "challenger": {
+    "n": 3461,
+    "hits": 2849,
+    "hit1": 0.8231724934989887,
+    "ndcg10": 0.8186427093776858,
+    "accepted": 2065,
+    "acceptedHits": 2028,
+    "singleHits": 1312,
+    "multiHits": 1537,
+    "deferredHits": 821
+  },
+  "better": 41,
+  "worse": 27,
+  "difference": 0.004045073678127709,
+  "deltaCI": [
+    -0.0005732630867035718,
+    0.008800285843744354
+  ],
+  "targetReached": false
+}

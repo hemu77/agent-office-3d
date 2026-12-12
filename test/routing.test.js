@@ -65,6 +65,25 @@ test('named specialist wins over its parent and a later sentence still gets cove
   assert.deepEqual(p.routing.rooms,['Backend','Frontend']);
   assert.equal(p.agents[0],child.id);
 });
+test('a framework mention cannot force a chart specialist onto a plain form',t=>{
+  const m=open(t);
+  const charts=m.addAgent({name:'React and Nextjs Data Visualization',section:'Frontend',
+    instructions:'React form validation, email validation, dashboard charts',provider:'codex'});
+  const form={...input,prompt:'Build a React form with email validation without charts'};
+  const a=m.preview(form);
+  assert.equal(m.agents.find(x=>x.id===a.agents[0]).skill,'react-best-practices');
+  assert.ok(!a.agents.includes(charts.id));
+  const signals={cards:new Map(),queries:new Map(),second:{ids:[charts.id],clear:true}};
+  const b=m.preview({...input,prompt:'Make an accessible website for collecting email addresses'},signals);
+  assert.ok(!b.agents.includes(charts.id)&&!b.routing.suggestions.includes(charts.id));
+  assert.equal(m.preview({...input,prompt:'Build a React chart for dashboard revenue'}).agents[0],charts.id);
+  assert.equal(m.preview({...form,agents:[charts.id]}).agents[0],charts.id);
+});
+test('reviewing a pull request routes to engineering without requiring the word code',()=>{
+  assert.equal(classifyTask('Review pull request changes with tests for edge cases'),'Backend');
+  assert.equal(classifyTask('Review this PR for boundary conditions'),'Backend');
+  assert.equal(classifyTask('Write a PR announcement'),'General');
+});
 test('one provider can cover several departments and stale skills never auto-join',t=>{
   const m=open(t,{providers:{codex:demoProvider(),claude:{ready:false}}});
   m.catalog={...catalog,skills:catalog.skills.filter(s=>s.id!=='react-best-practices')};

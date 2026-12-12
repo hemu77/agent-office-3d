@@ -29,7 +29,7 @@ The public demo and a fresh local install use BM25 keyword ranking. For semantic
 
 On detailed automatic requests the local router also compares the full brief with the top 24 skill cards and their instructions. If the choice is unclear, keep the proposed department lead or preview an alternative. Changing the lead creates a fresh preview before any work starts.
 
-The [first-stage hybrid](docs/routing-study.md) scored 78.76% first-choice accuracy on 3,461 [SkillRet](https://huggingface.co/datasets/ThakiCloud/SKILLRET) confirmation queries. The [second stage](docs/second-stage.md) raised this to **81.91% overall**. The clear-match subset reached 97.92% at 58.48% coverage. The all-request target of 95% remains open. These figures measure public skill retrieval. Local task completion and provider quality remain separate questions.
+The [first-stage hybrid](docs/routing-study.md) scored 78.76% first-choice accuracy on 3,461 [SkillRet](https://huggingface.co/datasets/ThakiCloud/SKILLRET) confirmation queries. The [second stage](docs/second-stage.md) raised this to **81.91% overall**. The clear-match subset reached 97.92% at 58.48% coverage. A [two-encoder experiment](docs/extended-routing.md) scored 82.32%, with an uncertain advantage over the active model. The all-request target of 95% remains open. These figures measure public skill retrieval. Local task completion and provider quality remain separate questions.
 
 ## Explore the campus
 
