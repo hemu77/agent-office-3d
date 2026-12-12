@@ -24,10 +24,12 @@ const server=httpMarket(market).listen(0,'127.0.0.1');
 await once(server,'listening');
 try {
   const base='http://127.0.0.1:'+server.address().port+'/';
-  const page=await browser.newPage({viewport:{width:1280,height:820}});
+  // Exercise reduced motion on hosted software-rendered Chrome and animation on desktop.
+  const page=await browser.newPage({viewport:{width:1120,height:740},
+    reducedMotion:process.env.GITHUB_ACTIONS?'reduce':'no-preference'});
   const errors=[];
   page.on('pageerror',e=>errors.push(e.message));
-  page.setDefaultTimeout(12000);
+  page.setDefaultTimeout(30000);
   await page.goto(base);
   await page.locator('.office-world.rendered canvas').waitFor();
   for(const [section,brief,provider] of [

@@ -46,9 +46,10 @@ function studio(scene) {
   geometries.plane=new T.PlaneGeometry(1,1).rotateX(-PI/2);
   const materials={solid,bright,glass,shade,pool};
   const batches=new Map(),fixed=new T.Group(),lit=[];
+  let district='';
   function shape(parent,kind,x,y,z,w,h,d,c,style='solid',yaw=0,zRot=0,xRot=0) {
     const m=new T.Object3D();parent.add(m);m.position.set(x,y,z);m.scale.set(w,h,d);m.rotation.set(xRot,yaw,zRot,'YXZ');
-    const key=kind+style;
+    const key=kind+style+district;
     if(!batches.has(key))batches.set(key,{kind,style,items:[]});
     batches.get(key).items.push([m,c]);return m;
   }
@@ -65,7 +66,8 @@ function studio(scene) {
     for(const {kind,style,items} of batches.values()) {
       const x=new T.InstancedMesh(dynamic && kind==='soft' && items.length>800 ? geometries.block : geometries[kind],materials[style],items.length);
       x.castShadow=style==='solid'&&kind!=='plane';x.receiveShadow=style==='solid';
-      x.frustumCulled=false;
+      // Static studios have fixed bounds. The moving character buffer changes every frame.
+      x.frustumCulled=!dynamic;
       if(dynamic)x.instanceMatrix.setUsage(T.DynamicDrawUsage);
       items.forEach(([obj,c],i)=>{
         x.setMatrixAt(i,obj.matrixWorld);x.setColorAt(i,new T.Color(c));
@@ -228,6 +230,7 @@ function studio(scene) {
     for(const [k,[xx,zz]] of [[12,38],[35,9],[35,35],[58,9],[58,35]].entries()){
       const ax=xx*sx,az=zz*sz;
       const title=section+' '+(k+1);
+      district=title;
       const a=rig(fixed,ax,-4.63,az);
       const wing={section,ax,az,title,spots:[],tone,index:k};wings.push(wing);
       box(a,0,.24,0,20.5,.58,15.02,brick);
@@ -276,6 +279,7 @@ function studio(scene) {
       }
     }
   }
+  district='';
   for(let i=-6;i<=6;i++)for(let k of [-1,1]){
     tree(i*10+random()*3,k*51,1.33+random()*.7,pick([0,1,2,3]));tree(k*72,i*8.2,1.5,pick([0,2,3]));
     if(abs(i)>2)tree(i*9.6,k*23,1.2,pick([1,2,3]));
