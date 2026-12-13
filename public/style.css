@@ -429,6 +429,8 @@ dialog .bar .icon{margin-right:-7px}
 #inspector .output{max-height:250px;padding:12px;font-size:13px}
 #inspector .branch{display:flex;text-align:left;width:100%;gap:9px;padding:5px 0}
 #inspector .branch .glyph{height:26px;width:26px}
+#inspector .branch .meta{display:block;font-size:11px}
+#inspector .branch .grow{overflow-wrap:anywhere}
 #inspector .branches{padding-left:13px;border-left:2px solid #ddcaa9}
 #inspector .method{font:12px/1.65 Plex,monospace;color:#2b5e50;overflow-wrap:anywhere}
 .department.wing{background:#fcf7e8ef;color:#2f3d43;font-size:11px;padding:7px 10px;border:1px solid #2f302b38}

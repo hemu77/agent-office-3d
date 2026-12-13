@@ -8,6 +8,8 @@ import {fileURLToPath,pathToFileURL} from 'node:url';
 import {join,extname} from 'node:path';
 import {Market,RequestError} from './market.js';
 import {discover} from './catalog.js';
+import {listCodex} from './inventory.js';
+import {loadOffice,combine} from './portable.js';
 import {demoProvider,probe} from './providers.js';
 
 const root=fileURLToPath(new URL('.',import.meta.url));
@@ -77,7 +79,16 @@ if(process.argv[1] && import.meta.url===pathToFileURL(process.argv[1]).href) {
     const [codex,claude]=await Promise.all(['codex','claude'].map(demo?demoProvider:probe));
     return {codex,claude};
   }
-  const options={filename:join(dir,demo?'demo.sqlite':'market.sqlite'),demo,catalog:discover(),providers:await providers()};
+  const saved=loadOffice(root);
+  let listed;
+  async function inventory(){
+    const next=await listCodex();
+    if(next)listed=next;
+    else if(!listed)console.warn('Codex inventory unavailable. Using local folders.');
+    return combine(discover(undefined,listed),saved,listed);
+  }
+  const [catalog,connections]=await Promise.all([inventory(),providers()]);
+  const options={filename:join(dir,demo?'demo.sqlite':'market.sqlite'),demo,catalog,providers:connections};
   // Acquire the listening socket before opening the task database. A second launch cannot interrupt live work.
   let market;
   const ranker=configuredRanker();
@@ -92,11 +103,15 @@ if(process.argv[1] && import.meta.url===pathToFileURL(process.argv[1]).href) {
       const opener=spawn('rtk',['proxy','explorer.exe','http://127.0.0.1:'+port],{windowsHide:true,stdio:'ignore'});
       opener.on('error',()=>console.warn('Open the local URL in your browser.'));
     }
-    let last=Date.now(),refreshing=false;
+    let last=Date.now(),lastCatalog=last,refreshing=false;
     server.on('request',(req)=>{
       if(req.url!=='/api/state'||refreshing||Date.now()-last<30000) return;
       last=Date.now();refreshing=true;
-      providers().then(p=>{market.providers=p;market.catalog=discover()}).catch(()=>console.warn('Discovery failed.')).finally(()=>refreshing=false);
+      const refresh=last-lastCatalog>=300000;
+      Promise.all([providers(),refresh?inventory():null]).then(([p,c])=>{
+        market.providers=p;
+        if(c){market.catalog=c;lastCatalog=last}
+      }).catch(()=>console.warn('Discovery failed.')).finally(()=>refreshing=false);
     });
     for(const sig of ['SIGINT','SIGTERM']) process.once(sig,()=>{server.close();market.close();process.exit()});
   });

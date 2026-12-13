@@ -23,7 +23,8 @@ const cli = {
 function getModel() {
   try { return parse(readFileSync(configFile,'utf8')).model } catch { return null }
 }
-const model = {codex:process.env.MARKET_CODEX_MODEL || getModel() || 'gpt-6.3-astra',claude:process.env.MARKET_CLAUDE_MODEL || 'default'};
+const model = {codex:process.env.MARKET_CODEX_MODEL || getModel() || 'default',claude:process.env.MARKET_CLAUDE_MODEL || 'default'};
+export const codexPath=cli.codex;
 const loginError = {codex:'Run codex login in a terminal.',claude:'Run claude auth login in a terminal.'};
 function run(provider,args,input,signal,limit=150000) {
   if(!cli[provider]) throw Error('Install '+provider+' CLI and restart the market.');
@@ -87,7 +88,7 @@ export function argsFor(provider,requestedModel) {
     '--output-format','json','--json-schema',JSON.stringify(JSON.parse(readFileSync(schema,'utf8'))),
     ...(requestedModel!=='default'?['--model',requestedModel]:[])];
   return ['exec','--ignore-user-config','--ignore-rules','--skip-git-repo-check','--ephemeral','--color','never',
-    '--sandbox','read-only','--model',requestedModel,'--output-schema',schema,...disabled.flatMap(x=>['--disable',x]),
+    '--sandbox','read-only',...(requestedModel!=='default'?['--model',requestedModel]:[]),'--output-schema',schema,...disabled.flatMap(x=>['--disable',x]),
     '-c','model_reasoning_effort="medium"','-c','project_doc_max_bytes=0','-c','skills.include_instructions=false',
     '-c','approval_policy="never"','-c','web_search="disabled"','-c','memories.use_memories=false','-'];
 }

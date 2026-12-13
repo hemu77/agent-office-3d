@@ -3,7 +3,7 @@ export {classify,builtin,sections} from './shared.js';
 import {readFileSync,readdirSync,lstatSync} from 'node:fs';
 import {createHash} from 'node:crypto';
 import {homedir} from 'node:os';
-import {join,relative,isAbsolute} from 'node:path';
+import {join,relative,isAbsolute,resolve,sep} from 'node:path';
 import {parse} from 'smol-toml';
 import {division,populate} from './roles.js';
 
@@ -47,27 +47,52 @@ function pluginRoots(codex,claude) {
   } catch { /* Claude Code plugins are optional. */ }
   return roots;
 }
-export function discover(home=homedir()) {
-  const codex=process.env.CODEX_HOME || join(home,'.codex');
-  const claude=process.env.CLAUDE_CONFIG_DIR || join(home,'.claude');
+function inside(root,path) {
+  const rel=relative(root,path);
+  if(!rel||isAbsolute(rel)||rel.startsWith('..'))return false;
+  let dir=root;
+  for(const part of rel.split(sep)){
+    dir=join(dir,part);
+    if(lstatSync(dir,{throwIfNoEntry:false})?.isSymbolicLink())return false;
+  }
+  return true;
+}
+export function discover(home=homedir(),listed) {
+  const codex=(home===homedir()&&process.env.CODEX_HOME) || join(home,'.codex');
+  const claude=(home===homedir()&&process.env.CLAUDE_CONFIG_DIR) || join(home,'.claude');
   const pool=new Map(),profiles=[];
   const plugins=pluginRoots(codex,claude);
   const sources=[['codex',join(codex,'skills'),'codex'],['codex',join(home,'.agents','skills'),'agents'],['claude',join(claude,'skills'),'claude'],
-    ['codex',join(codex,'skills','.system'),'system'],...plugins.map(([provider,path,name])=>[provider,join(path,'skills'),provider+' / '+name])];
-  for(const [provider,root,source] of sources) {
+    ['codex',join(codex,'skills','.system'),'system'],...plugins.map(([provider,path,name])=>[provider,join(path,'skills'),provider+' / '+name,name])];
+  function add(provider,path,source,name,prefix=''){
+    try{
+      const body=read(path,512000);
+      if(!body)return;
+      const header=body.match(/^---\n([\s\S]*?)\n---/)?.[1]||'';
+      const declared=header.match(/^name:[ \t]*['"]?([\w.-]+)['"]?\s*$/m)?.[1];
+      if(!name)name=(prefix?prefix+':':'')+(declared||path.split(sep).at(-2));
+      if(typeof name!=='string'||name.length>160)return;
+      const key=name.toLowerCase();
+      if(!pool.has(key))pool.set(key,new Map());
+      const variants=pool.get(key),digest=hash(body);
+      if(!variants.has(digest))variants.set(digest,{name,body,digest,providers:[],source,root:resolve(path,'..')});
+      const v=variants.get(digest);
+      if(!v.providers.includes(provider))v.providers.push(provider);
+    }catch{ /* Skip unreadable files without exposing contents. */ }
+  }
+  // The runtime knows which version and namespace are active. Never trust a path outside skill roots.
+  if(listed)for(const s of listed){
+    if(!s.enabled||!s.name||typeof s.path!=='string'||!isAbsolute(s.path))continue;
+    const parts=s.path.split(sep);
+    if(parts.at(-1)!=='SKILL.md')continue;
+    const native=sources.slice(0,2).find(([,root])=>inside(root,s.path));
+    const cached=inside(join(codex,'plugins','cache'),s.path)&&parts.includes('skills');
+    if(native||cached)add('codex',s.path,native?.[2]||'codex / '+s.name.split(':')[0],s.name);
+  }
+  for(const [provider,root,source,prefix] of sources) {
+    if(listed&&provider==='codex')continue;
     for(const entry of entries(root)) {
-      if(!entry.isDirectory()) continue;
-      const name=entry.name;
-      try {
-        const body=read(join(root,name,'SKILL.md'));
-        if(!body) continue;
-        const key=name.toLowerCase();
-        if(!pool.has(key)) pool.set(key,new Map());
-        const variants=pool.get(key),digest=hash(body);
-        if(!variants.has(digest)) variants.set(digest,{name,body,digest,providers:[],source,root:join(root,name)});
-        const v=variants.get(digest);
-        if(!v.providers.includes(provider)) v.providers.push(provider);
-      } catch { /* Skip unreadable files without exposing contents. */ }
+      if(entry.isDirectory())add(provider,join(root,entry.name,'SKILL.md'),source,null,prefix);
     }
   }
   const skills=[],roots=new Map();
@@ -76,7 +101,8 @@ export function discover(home=homedir()) {
     const suffix=variants.size>1?' · '+(shared?v.providers.join(' + '):v.source):'';
     const {root,...meta}=v,id=hash(key+':'+v.digest).slice(0,24);
     roots.set(id,root);
-    skills.push({...meta,name:v.name+suffix,id,identical:shared,section:division(key,classify(key))});
+    const subject=key.split(':').at(-1);
+    skills.push({...meta,name:v.name+suffix,id,identical:shared,section:division(subject,classify(subject))});
   }
   for(const [provider,root] of [['codex',codex],['claude',claude],...plugins]) {
     const ext=provider==='codex'?'.toml':'.md';
@@ -96,5 +122,9 @@ export function discover(home=homedir()) {
       } catch { /* An invalid agent file must not break unrelated tasks. */ }
     }
   }
-  return populate(skills,builtin,profiles,roots,read,hash);
+  const reference=(path)=>{
+    const dir=resolve(path,'../..');
+    return inside(dir,path)?read(path):'';
+  };
+  return populate(skills,builtin,profiles,roots,reference,hash);
 }

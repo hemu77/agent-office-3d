@@ -224,7 +224,7 @@ function studio(scene) {
     }
   }
   // Satellite studios share a grid of avenues. Each desk has one stable seat.
-  const wings=[];
+  const wings=[],desks=24;
   for(let r=0;r<rooms.length;r++){
     const [section,x,z,tone,rug]=rooms[r],sx=Math.sign(x),sz=Math.sign(z);
     for(const [k,[xx,zz]] of [[12,38],[35,9],[35,35],[58,9],[58,35]].entries()){
@@ -253,8 +253,8 @@ function studio(scene) {
           tube(v,0,.446,0,.85,.89,teak);shape(v,'stone',0,1.37,0,1.22,1.57,1.22,0x497c4e);
         }
       }
-      for(let n=0;n<20;n++){
-        const dx=(n%5-2)*3.61,dz=Math.floor(n/5)*3.35-5.54;
+      for(let n=0;n<desks;n++){
+        const dx=(n%6-2.5)*2.96,dz=Math.floor(n/6)*3.35-5.54;
         wing.spots.push([dx,dz]);
         box(a,dx,1.442,dz,2.69,.173,1.11,oak);
         box(a,dx,1.548,dz,2.71,.054,1.14,cream);
@@ -436,7 +436,7 @@ function studio(scene) {
       const team=roster.filter(a=>a.section===section).sort((a,b)=>Number(!!b.custom)-Number(!!a.custom)||Number(!!a.persona)-Number(!!b.persona)||Number(!!a.imported)-Number(!!b.imported)||family(a).localeCompare(family(b))||Number(!!a.parent)-Number(!!b.parent));
       const studios=wings.filter(r=>r.section===section);
       for(const [n,a] of team.entries()) {
-        const wing=n<6?null:studios[Math.floor((n-6)/20)%studios.length],seat=(n-6)%20;
+        const wing=n<6?null:studios[Math.floor((n-6)/desks)%studios.length],seat=(n-6)%desks;
         const [dx,dz]=wing?wing.spots[seat]:slots[n],i=people.length;
         const skin=[0xe6ac7a,0x995739,0xe8b388,0xb17452,0xf8c098,0x7a452f][(i*7+1)%6];
         const hair=[0x342323,0x71311e,0x2b2222,0xd3924a,0x1e1d26][i%5];

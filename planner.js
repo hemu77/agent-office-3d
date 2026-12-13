@@ -24,14 +24,14 @@ export function classifyTask(prompt){
   return intents(prompt).find(x=>x.section!=='General')?.section||'General';
 }
 export function capability(a){
-  return describe({name:a.name,description:(a.description||a.instructions||'').split('Use compact prose')[0].trim().slice(0,650)});
+  return describe({name:a.role||a.name,description:(a.description||a.instructions||'').split('Use compact prose')[0].trim().slice(0,650)});
 }
 export function candidates(agents,providers,skills){
   const available=new Set(skills.map(s=>s.id));
   return agents.filter(a=>providers[a.provider]?.ready&&(!a.imported||a.persona)&&(!a.skill||available.has(a.skill)));
 }
 function hasName(text,name){
-  const n=normalize(name).replace(/\s*·.*/,'');
+  const n=normalize(name);
   if(n.length<3||/^(?:frontend|backend|research|general|design|writing|engineering|plan|review|search|code|validation|support|learn|testing)$/.test(n))return false;
   const tokenized=v=>v.replace(/three\.js/g,'threejs').replace(/[^\p{L}\p{N}]+/gu,' ').trim();
   if(!tokenized(n))return false;
@@ -40,7 +40,7 @@ function hasName(text,name){
 const core=a=>!a.custom&&!a.imported;
 // A shared technology alone is insufficient evidence for a narrower specialty.
 function fitsBrief(a,text){
-  if(/\bdata visualizations?\b/.test(normalize(a.name))){
+  if(/\bdata visualizations?\b/.test(normalize(a.role||a.name))){
     return /\b(?:visuali[sz]\w*|charts?|graphs?|plots?|diagrams?|dashboards?|maps?|histograms?|heatmaps?|dataviz)\b/.test(text);
   }
   return true;
@@ -63,12 +63,14 @@ export function analyze(prompt,agents,skill,section,dense){
     const ranked=experts.map((a,i)=>{
       const vector=dense?.cards.get(a.id);
       const sim=sims?.[i]||0;
-      const exact=hasName(text,a.name);
+      const role=a.role||a.name;
+      const explicit=(a.role&&hasName(text,a.name))||(a.persona&&!a.guide&&a.sourceName?.includes(':')&&hasName(text,a.sourceName));
+      const exact=explicit||hasName(text,role);
       const eligible=(!manual||a.section===section);
-      const namedTech=normalize(a.name).split(' ').some(w=>/^(react|nextjs|svelte|postgres|terraform|stripe|figma|cloudflare|supabase|playwright|google|game|spreadsheets?|excel|pdf|latex|ios|swiftui|canva|vercel|docker|remotion|hyperframes)$/.test(w)
+      const namedTech=normalize(role).split(' ').some(w=>/^(react|nextjs|svelte|postgres|terraform|stripe|figma|cloudflare|supabase|playwright|google|game|spreadsheets?|excel|pdf|latex|ios|swiftui|canva|vercel|docker|remotion|hyperframes)$/.test(w)
         &&(taskWords.has(w)||(w==='spreadsheets'&&taskWords.has('spreadsheet'))));
       // A named child ("Cloudflare Workers") takes priority over its parent ("Cloudflare").
-      const score=exact?2+Math.min(normalize(a.name).split('·')[0].trim().length,500)/1000:namedTech?1+fused[i]*.25:fused[i];
+      const score=explicit?2.75:exact?2+Math.min(normalize(role).length,500)/1000:namedTech?1+fused[i]*.25:fused[i];
       const supported=overlap[i]>=2&&bm25[i]>=2.6;
       const strong=eligible&&(exact||namedTech||(query&&vector?
         (supported&&sim>=.34)||(sim>=.56&&overlap[i]>0)||(sim>=.68&&taskWords.size>=3):supported));

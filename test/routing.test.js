@@ -14,9 +14,9 @@ const input={prompt:'Build a React dashboard and a REST API and research competi
 const methods=[
   ['react-best-practices','Frontend','React interfaces and component performance'],
   ['webhooks','Backend','Reliable webhook deliveries and retries'],
-  ['task-proof','General','Plan quality']
+  ['release-check','General','Plan quality']
 ].map(([name,section,desc])=>({id:name,name,body:'---\nname: '+name+'\ndescription: >-\n  '+desc+'\n  with careful validation.\nlicense: example\n---\nInstructions',providers:['codex'],section}));
-const catalog=populate(methods,builtin,[{id:'imported',imported:true,provider:'codex',name:'React dashboard',section:'Frontend',instructions:'React dashboard'}],new Map([['task-proof','root']]),p=>p.endsWith('frontend-effects.md')?'Motion checks':'',hash);
+const catalog=populate(methods,builtin,[{id:'imported',imported:true,provider:'codex',name:'React dashboard',section:'Frontend',instructions:'React dashboard'}],new Map([['release-check','root']]),p=>p.endsWith('frontend-effects.md')?'Motion checks':'',hash);
 function open(t,overrides={}){
   const m=new Market({filename:':memory:',providers,demo:true,catalog,...overrides});
   t.after(()=>m.close());

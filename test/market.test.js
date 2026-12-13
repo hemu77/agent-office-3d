@@ -117,7 +117,7 @@ test('local HTTP boundary, invalid input and replay',async t=>{
   assert.equal(tasks[0].token,undefined);
 });
 test('CLI flags and structured results',()=>{
-  const ca=argsFor('claude','default'),co=argsFor('codex','gpt-6.3-astra');
+  const ca=argsFor('claude','default'),co=argsFor('codex','test-model');
   assert.equal(ca[ca.indexOf('--tools')+1],'');assert.ok(ca.includes('--strict-mcp-config'));
   assert.ok(co.includes('read-only'));assert.ok(co.includes('--ignore-user-config'));
   const reply={message:'Draft',question:''};
@@ -131,8 +131,8 @@ test('section classification',()=>{
 });
 test('sample offices isolate visitor input and enforce the approved roster',async t=>{
   const demo=createPreview(),other=createPreview();
-  assert.equal(demo.agents.length,306);
-  assert.equal(new Set(demo.agents.map(a=>a.id)).size,306);
+  assert.equal(demo.agents.length,488);
+  assert.equal(new Set(demo.agents.map(a=>a.id)).size,488);
   const profile=demo.post('agents',{name:'Demo sentinel',provider:'claude',section:'Backend'});
   const b={...input,agents:[profile.id,'codex-backend'],section:'Backend'};
   const review=demo.post('preview',b);
@@ -146,9 +146,9 @@ test('sample offices isolate visitor input and enforce the approved roster',asyn
   assert.ok(!JSON.stringify(other.state()).includes('Demo sentinel'));
 });
 test('specialists keep the reporting line while joining their own departments',()=>{
-  const task={name:'task-proof',id:'proof',providers:['codex'],body:'[Engineering](references/engineering.md)',section:'General'};
+  const task={name:'release-check',id:'proof',providers:['codex'],body:'[Engineering](references/engineering.md) [Polish](references/ui-polish.md) [Backend](references/backend-depth.md)',section:'General'};
   const {agents}=populate([task],builtin,[],new Map([['proof','root']]),()=> 'Acceptance checklist',hash);
-  const parent=agents.find(a=>a.sourceName==='task-proof');
+  const parent=agents.find(a=>a.sourceName==='release-check');
   for(const [name,section] of [['engineering','Backend'],['ui-polish','Frontend'],['backend-depth','Backend']]){
     const child=agents.find(a=>a.sourceName==='references/'+name+'.md');
     assert.equal(child.parent,parent.id);
@@ -178,9 +178,9 @@ test('a new lead joins the right room without running or storing its first assig
   assert.deepEqual(calls,[[lead,'plan'],[lead,'work'],['codex-backend','review'],[lead,'result']]);
 });
 test('two installed variants become one person, a guide specialist sends its parent and guide',async t=>{
-  const methods=['codex','claude'].map(provider=>({name:'task-proof · '+provider,id:provider,providers:[provider],
-    body:'[Goldfish](references/readiness-drift.md) '+provider,section:'General'}));
-  const collection=populate(methods,builtin,[],new Map([['codex','root']]),path=>path.endsWith('readiness-drift.md')?'Distinct acceptance evidence':'',hash);
+  const methods=['codex','claude'].map(provider=>({name:'release-check · '+provider,id:provider,providers:[provider],
+    body:'[Scope](references/scope.md) '+provider,section:'General'}));
+  const collection=populate(methods,builtin,[],new Map([['codex','root']]),path=>path.endsWith('scope.md')?'Distinct acceptance evidence':'',hash);
   const people=collection.agents.filter(a=>a.persona);
   assert.equal(people.length,2);
   assert.equal(people[1].parent,people[0].id);
@@ -190,7 +190,7 @@ test('two installed variants become one person, a guide specialist sends its par
   t.after(()=>m.close());
   const spec=prepare(m,{...input,agents:[people[1].id],approval:false});
   m.create(spec);await until(m.tasks[0],'done');
-  assert.ok(sent.every(p=>p.includes('Distinct acceptance evidence')&&p.includes('readiness-drift.md')));
+  assert.ok(sent.every(p=>p.includes('Distinct acceptance evidence')&&p.includes('scope.md')));
   assert.ok(!JSON.stringify(m.state()).includes('Distinct acceptance evidence'));
   assert.deepEqual(m.preview(input).agents,['codex-frontend','claude-frontend']);
 });

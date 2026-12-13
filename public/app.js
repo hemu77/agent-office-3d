@@ -182,14 +182,14 @@ function pickOffice(kind,id) {
   field.oninput=draw;draw();
 }
 function matchesPerson(a,q){
-  return [a.name,a.provider,a.section,a.sourceName,a.parentName].join(' ').toLowerCase().replaceAll('-',' ').includes(q.trim().toLowerCase().replaceAll('-',' '));
+  return [a.name,a.role,a.provider,a.section,a.sourceName,a.parentName].join(' ').toLowerCase().replaceAll('-',' ').includes(q.trim().toLowerCase().replaceAll('-',' '));
 }
 function findPerson(){
   show('Find an agent',search('Name, skill or department')+'<div class="list" id="find-list"></div>');
   const field=dialog.querySelector('input');
   const draw=()=>{
     const people=state.agents.filter(a=>matchesPerson(a,field.value));
-    $('#find-list').innerHTML=people.slice(0,35).map(a=>button('find-person',glyph(a.section)+'<span class="grow"><strong>'+esc(a.name)+'</strong><span class="sub">'+esc(a.section)+' · '+esc(a.parentName || providers[a.provider])+'</span></span>'+icon('arrow'),'list-item',a.id)).join('')||empty('No matching people');
+    $('#find-list').innerHTML=people.slice(0,35).map(a=>button('find-person',glyph(a.section)+'<span class="grow"><strong>'+esc(a.name)+'</strong><span class="sub">'+esc(a.section)+' · '+esc(a.role || a.parentName || providers[a.provider])+'</span></span>'+icon('arrow'),'list-item',a.id)).join('')||empty('No matching people');
   };
   field.oninput=draw;draw();field.focus();
 }
@@ -340,6 +340,7 @@ function directory() {
   const title=tasks?'Tasks':agents?'Agents':'Skills';
   const filters=tasks?['All','Needs input','Running','Completed','Stopped']:['All',...Object.keys(sections)];
   page.innerHTML=`<div class="heading"><h1>${title}<span class="count" id="count"></span></h1>${agents?button('add-agent',icon('plus')+'Add agent','primary'):''}</div>
+    ${tasks?'':previewSite?'<p class="sub">Public demo · Sample roles and simulated replies. Run the local office for your installed skills.</p>':state.restored?'<p class="sub">Private roster unlocked · Search by person or skill name.</p>':'<p class="sub">Skills discovered on this computer</p>'}
     <div class="toolbar"><div class="filters" role="group" aria-label="Filter ${route}">${filters.map(f=>button('filter',f,'',f)).join('')}</div>
     ${search('Search '+route)}</div><div class="list" id="results"></div>`;
   page.querySelector('input').addEventListener('input',e=>{query=e.target.value.trim().toLowerCase();results()});
@@ -354,7 +355,7 @@ function groupBySection(items,row) {
   }).join('');
 }
 function agentRow(a) {
-  const detail=[providers[a.provider],a.imported&&!a.persona?'Manual only':'',a.skill?skillName(a.skill):'',a.custom?'Custom':'',state.providers[a.provider]?.ready?'':'Unavailable'].filter(Boolean).join(' · ');
+  const detail=[providers[a.provider],a.imported&&!a.persona?'Manual only':'',a.role||(a.skill?skillName(a.skill):''),a.custom?'Custom':'',state.providers[a.provider]?.ready?'':'Unavailable'].filter(Boolean).join(' · ');
   return `<div class="list-item">${button('agent',`${avatar(a.provider)}<span class="grow"><strong>${esc(a.name)}</strong><span class="sub">${esc(detail)}</span></span>`,'plain open-agent',a.id)}
     <div class="actions"><button type="button" data-action="assign" data-value="${esc(a.id)}" ${state.providers[a.provider]?.ready?'':'disabled'}>Assign</button>
     ${a.custom?`<button type="button" data-action="remove" data-value="${esc(a.id)}" aria-label="Remove ${esc(a.name)}" title="Remove agent" class="icon danger">${icon('trash')}</button>`:''}</div></div>`;
@@ -362,7 +363,7 @@ function agentRow(a) {
 function skillRow(s) {
   const person=state.agents.find(a=>a.persona&&!a.guide&&a.variants?.includes(s.id));
   const row=button('skill',`${avatar('skill')}<span class="grow"><strong>${esc(s.name)}</strong>
-    <span class="sub">${esc(s.providers.map(p=>providers[p]).join(' · '))}${s.providers.length>1&&!s.identical?' · Versions differ':''}</span></span>${icon('chev','chev')}`,'list-item',s.id);
+    <span class="sub">${esc((s.alias?s.alias+' · ':'')+s.providers.map(p=>providers[p]).join(' · '))}${s.providers.length>1&&!s.identical?' · Versions differ':''}</span></span>${icon('chev','chev')}`,'list-item',s.id);
   return route==='skills'&&person?'<div class="skill-person">'+row+button('agent','Visit desk','',person.id)+'</div>':row;
 }
 function results() {
@@ -370,7 +371,7 @@ function results() {
   const matchTask=t=>({'Needs input':paused(t),Running:!finished(t)&&!paused(t),Completed:t.status==='done',Stopped:['failed','cancelled'].includes(t.status)})[sectionFilter];
   const items=list.filter(item=>{
     if(sectionFilter!=='All' && !(route==='tasks'?matchTask(item):(item.section||'General')===sectionFilter)) return false;
-    return [item.prompt,item.name,item.section,item.provider,item.providers?.join(' '),item.skill].join(' ').toLowerCase().includes(query);
+    return [item.prompt,item.name,item.alias,item.role,item.sourceName,item.section,item.provider,item.providers?.join(' '),item.skill].join(' ').toLowerCase().replaceAll('-',' ').includes(query.replaceAll('-',' '));
   });
   $('#count').textContent=list.length;
   page.querySelectorAll('[data-action=filter]').forEach(b=>b.setAttribute('aria-pressed',String(b.dataset.value===sectionFilter)));
@@ -385,7 +386,7 @@ function chooseSkill() {
     <p class="sub">Selected skill instructions go to every agent on this task.</p>`);
   const input=dialog.querySelector('input');
   function filter() {
-    const items=state.skills.filter(s=>s.name.toLowerCase().includes(input.value.trim().toLowerCase()));
+    const items=state.skills.filter(s=>[s.name,s.alias].join(' ').toLowerCase().includes(input.value.trim().toLowerCase()));
     $('#skill-list').innerHTML=groupBySection(items,skillRow)||empty('No matching skills');
   }
   input.addEventListener('input',filter);
@@ -481,11 +482,11 @@ function agentDetail(a) {
   const parent=agent(a.parent);
   const methods=a.variants || [a.skill].filter(Boolean);
   const nearby=scene?.location(a.id)||'Head office';
-  const treeRow=c=>button('agent',glyph(c.section)+'<span class="grow">'+esc(c.name)+'</span><small>'+esc(c.section)+'</small>'+icon('chev'),'plain branch',c.id);
+  const treeRow=c=>button('agent',glyph(c.section)+'<span class="grow">'+esc(c.name)+(c.role?'<span class="meta">'+esc(c.role)+'</span>':'')+'</span><small>'+esc(c.section)+'</small>'+icon('chev'),'plain branch',c.id);
   const sign=button('profile-close',icon('close'),'icon');
   const profile=$('#inspector');
   profile.innerHTML='<div class="drawer-head"><strong>'+esc(a.section)+' · '+esc(nearby)+'</strong>'+sign+'</div>'+
-    '<div class="bio stack"><div class="row">'+avatar(a.provider)+'<div class="grow"><h2>'+esc(a.name)+'</h2><p class="sub">'+providers[a.provider]+' · '+esc(a.model || p.model)+'</p></div>'+dot(p.ready?'Ready':'Offline',p.ready?'ok':'warn')+'</div>'+
+    '<div class="bio stack"><div class="row">'+avatar(a.provider)+'<div class="grow"><h2>'+esc(a.name)+'</h2>'+(a.role?'<p>'+esc(a.role)+'</p>':'')+'<p class="sub">'+providers[a.provider]+' · '+esc(a.model || p.model)+'</p></div>'+dot(p.ready?'Ready':'Offline',p.ready?'ok':'warn')+'</div>'+
     (parent?'<section><h3>Reports to</h3>'+treeRow(parent)+'</section>':'')+
     '<div class="actions">'+(a.custom?button('remove','Remove','danger',a.id):'')+
     (p.ready?button('assign',icon('plus')+'Assign task','primary',a.id):button('connection','Check setup'))+
@@ -519,6 +520,7 @@ async function reviewTask(body){
     previewBody={...body,section:preview.section,agents:preview.agents,token:preview.token};
     const evidence=team.map(a=>"<p><strong>"+esc(a.name)+"</strong> · "+esc(a.instructions || "Apply the section workflow.")+"</p>").join("");
     const rows=team.map((a,i)=>`<div class="list-item">${avatar(a.provider)}<div class="grow"><strong>${esc(a.name)}</strong>
+      ${a.role?'<p class="meta">'+esc(a.role)+'</p>':''}
       <p class="meta">${providers[a.provider]} · ${esc(a.model || state.providers[a.provider].model || 'Default model')}</p>
       <p class="meta">${esc(a.section)}${preview.routing?.reasons[i]?' · '+esc(preview.routing.reasons[i]):''}</p></div>
       <span class="meta">${i===0?'Lead':i===team.length-1?'Review':'Draft'}</span></div>`).join('');

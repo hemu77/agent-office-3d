@@ -8,7 +8,7 @@ An interactive Three.js campus for Codex and Claude Code. Find the person who re
 
 | | Public demo | Local office |
 | --- | --- | --- |
-| People | 306 fictional profiles | Your discovered skills, specialist guides and agents |
+| People | 488 public profiles with human names and sample duties | Your discovered skills, specialist guides and agents |
 | Work | Simulated replies in your tab | Signed-in Codex and Claude Code CLIs |
 | History | Resets on reload | SQLite on your computer |
 | Usage | No accounts or model calls | Review the team and planned calls before starting |
@@ -20,6 +20,17 @@ In the demo, select **Research → New task** and type **Ask me first?** to try 
 On Windows, install Node.js 24.12+, [RTK](https://github.com/rtk-ai/rtk) and the provider CLIs you want to use. Clone this repository or extract its source archive. Double-click **Start Agent Market.cmd** in the project folder. The launcher installs dependencies if needed and opens [your local office](http://127.0.0.1:4317/#market).
 
 Sign in to at least one provider. Choose **New task**, enter a brief, then **Review task → Start task**. With one provider ready, automatic routing can run on that provider alone. With both ready, check the two providers in the preview. Keep the local server running while agents work. You can close the tab and return later.
+
+## Move to another computer
+
+1. Install Node.js 24.12 or newer, npm, Git and RTK. In PowerShell run `rtk git clone https://github.com/hemu77/agent-office-3d.git` and open the new folder. A GitHub source ZIP works too.
+2. For your own local skills, launch **Start Agent Market.cmd**. To recover a saved roster, transfer the corresponding 32-byte recovery key separately and choose **Restore Agent Market.cmd** instead. Select the key file on your computer. Never paste a key into a website, prompt or issue. Alternatively run `rtk proxy node restore.mjs "E:\private\office.key"` in the project folder, then launch the office.
+3. Open **Skills** on the [local server](http://127.0.0.1:4317/#skills). After recovery, look for **Private roster unlocked**. Search by the real skill name or the person's alias. **Visit desk** shows the assigned method, alternate versions and linked specialists. Newly installed skills take priority over matching snapshots.
+4. Install and sign in to each CLI you want to use. Check **Connection status** before sending work. Plugin tools, external dependencies, model files, task history and provider logins do not transfer with a roster. Reinstall native plugins in the host app as needed.
+
+The optional `office.pack` is an authenticated AES-256-GCM snapshot. The demo uses a separate role library and never fetches it. The encrypted file is public. Anyone with its key can decrypt it. Keep the key in private storage separate from the project. Restoring checks the file before copying the key into ignored `data/office.key`. Close the server and remove that local copy to lock the roster again. This does not erase earlier task records. Keep a known-good revision and a backup of the key. There is no password reset.
+
+The office can use recovered skill text immediately. To stage the included user-installed Codex skill folders for native use, append `--export` to the restore command. This creates a new `recovered/` directory and refuses to overwrite one. Review the files, paths and dependencies before copying selected subfolders into the matching skill roots in your home directory. Export never executes a script or changes a native installation. This is a point-in-time backup. Later local edits stay on that computer.
 
 ## How routing works
 
@@ -33,13 +44,13 @@ The [first-stage hybrid](docs/routing-study.md) scored 78.76% first-choice accur
 
 ## Explore the campus
 
-![Finding Task Proof, opening the Goldfish specialist and following the character to a desk](docs/specialist.gif)
+![Finding Ana Bennett, visiting a planning specialist and following the character to a desk](docs/specialist.gif)
 
-Select a person or press **/** to search. Try **Task Proof**, open **Goldfish · Readiness & drift** under Specialists, then choose **Follow person**. The camera follows the character through the studio. **Assign task** prepares a draft with their instructions. Use **Skills** and **Visit desk** to find a skill visually. Use **Campus** to pull back from headquarters and explore twenty studios.
+Select a person or press **/** to search. Try **Ana Bennett** in the demo, open **Felix Roy** under Specialists, then choose **Follow person**. The camera follows the character through the studio. **Assign task** prepares a draft with their instructions. Use **Skills** and **Visit desk** to find a skill visually. Use **Campus** to pull back from headquarters and explore twenty studios.
 
 Drag or use **W A S D** to pan. **Q E** or Shift-drag turns the camera. Scroll or pinch to zoom. **Escape** returns to the office when no dialog is open. The clock uses the browser’s local time. Day starts at 06:00, afternoon at 12:00, evening at 17:00 and night at 20:00. Choose a lighting preview from the clock menu. Movement is illustrative. Only task events and provider replies indicate real work. With reduced motion enabled, ambient movement stops. If WebGL 2 is unavailable, the app shows a static rendering with selectable rooms.
 
-Every distinct discovered skill name gets one person. Multiple installed versions appear in that person’s profile. One version is assigned by default. **Use this version** attaches an alternate to a new brief. The app groups related skill names and maps local Task Proof and Research Proof field guides as child specialists. A specialist includes the parent workflow and the chosen field guide. Profiles use the project’s concise communication, minimal implementation and verification principles. They do not change your global configuration.
+Every distinct discovered skill name gets one person. Multiple installed versions appear in that person’s profile. One version is assigned by default. **Use this version** attaches an alternate to a new brief. The app groups related skill names and maps linked local field guides as child specialists. A specialist includes the parent workflow and the chosen field guide. Profiles use the project’s concise communication, minimal implementation and verification principles. They do not change your global configuration.
 
 ## Run a task
 
@@ -52,8 +63,8 @@ Every distinct discovered skill name gets one person. Multiple installed version
 ## Connections and skills
 
 - Windows, Node.js 24.12 or later, npm, RTK and the two official CLIs are required for the two-provider workflow. The included launch script prefers the installed Codex desktop runtime over an older npm copy. Optional environment variables `MARKET_CODEX` and `MARKET_CLAUDE` can point to the corresponding native executables. Model overrides are `MARKET_CODEX_MODEL` and `MARKET_CLAUDE_MODEL`. Restart after changing them.
-- Use `codex login` for ChatGPT and `claude auth login` for Claude Code. **Sign in to Claude.cmd** opens Claude’s own flow. If prompted, paste a fresh authorization code only in the terminal that started that login. The market rechecks sign-in and catalogs every 30 seconds while open. Ready means CLI authentication succeeded. Individual models may still be unavailable or rate-limited.
-- Direct skill roots include `~/.codex/skills`, `~/.agents/skills` and `~/.claude/skills`. The app reads local Codex TOML profiles and Claude Markdown profiles, plus supported enabled plugins. It checks installed cache folders and does not download plugins. Discovery skips malformed or unreadable files, symlink entries, skills over 128,000 bytes and agent definitions over 32,000 bytes.
+- Use `codex login` for ChatGPT and `claude auth login` for Claude Code. **Sign in to Claude.cmd** opens Claude’s own flow. If prompted, paste a fresh authorization code only in the terminal that started that login. The market rechecks sign-in every 30 seconds and skills every five minutes while open. Restart when idle for an immediate refresh. Ready means CLI authentication succeeded. Individual models may still be unavailable or rate-limited.
+- Direct skill roots include `~/.codex/skills`, `~/.agents/skills` and `~/.claude/skills`. The app reads local Codex TOML profiles and Claude Markdown profiles, plus supported enabled plugins. It requests enabled skills from the local Codex app server and falls back to local folders and registered plugins when unavailable. Desktop-only entries can also come from a restored snapshot. Discovery skips malformed or unreadable files, symlink entries, skills over 512,000 bytes and agent definitions over 32,000 bytes.
 - Matching skill names and normalized contents share one entry. Differing versions stay separate in the skill catalog. The app snapshots the team’s assigned skills, selected **SKILL.md** and specialist guides. The full team receives those instructions. Other linked files, scripts, plugin tools, memory and old conversation histories are outside this workflow. If a custom profile’s skill changes, recreate the profile with the new version.
 - The market creates new, bounded CLI turns. It cannot read, take over or message existing desktop chats. Agent profiles contribute role instructions. The agents produce text, including code drafts, plans, reviews and research synthesis. They do not run commands, edit projects, browse for live research, deploy or trade. Changes are never written into your existing agent configurations.
 - A task can use your plan limits or billable usage. Each answer to a question reruns the paused stage. Retrying can also consume usage. A two-agent run normally takes four turns. A signed-out provider cannot be selected.
@@ -68,7 +79,7 @@ Only one CLI call runs at a time. Each step has a 150-second timeout. Use **Canc
 
 After installing development dependencies, run `rtk npm run test:office` to check all four departments in Chrome. Set `CHROME_PATH` if Chrome is installed in a different location. The test adds a lead in each room, checks the active worker label, and verifies the handoff and result with an in-memory database and simulated replies.
 
-From PowerShell in the project folder, use `rtk npm ci --ignore-scripts` for a clean dependency install, `rtk npm test` for the local tests and `rtk npm start` to launch the service. **Start Agent Market.cmd** also handles dependency installation from the lockfile. A packaged copy can use the bundled runtime files offline.
+From PowerShell in the project folder, use `rtk npm ci --ignore-scripts` for a clean dependency install, `rtk npm test` for the local tests and `rtk npm start` to launch the service. **Start Agent Market.cmd** also handles dependency installation from the lockfile.
 
 Run `rtk npm run demo` and open **http://127.0.0.1:4318** for an isolated simulation with no model calls. Type “Ask me first?” to exercise the question, reply, approval and completion steps. The demo writes only to `data/demo.sqlite`.
 

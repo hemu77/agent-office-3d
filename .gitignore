@@ -6,3 +6,8 @@ work/
 dist/
 *.sqlite*
 *.log
+*.key
+*.pem
+*.private
+*.zip
+recovered/
